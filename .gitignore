@@ -1,0 +1,29 @@
+# Local credentials and configuration
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+.npmrc
+
+# Dependencies, build output and test artifacts
+node_modules/
+dist/
+build/
+.next/
+out/
+coverage/
+*.tsbuildinfo
+.scannerwork/
+
+# Private runtime data. Add only reviewed evidence for submission.
+/agents/state/
+/worktrees/
+/runs/*
+/reports/*
+*.log
+
+# Local tooling
+.DS_Store
+.idea/
+.vscode/
