@@ -12,8 +12,8 @@
 import { createHash } from "node:crypto";
 import { z } from "zod";
 import {
-  id,
   InvestigationResult,
+  id,
   PatchProposal,
   type VerificationResult,
 } from "../../../contracts/index.js";
@@ -177,15 +177,15 @@ function unsafeChars(text: string): boolean {
   return false;
 }
 
-/** Same path rules as the Fixer: `dir/` plus at most two plain subdirectories and a .js/.ts file. */
-function approvedPath(path: unknown, dir: "src" | "tests"): path is string {
-  if (typeof path !== "string" || path.length > 120 || !path.startsWith(`${dir}/`)) return false;
+/** Same path rules as the Fixer: up to three plain directories and a .js/.ts file. */
+function approvedPath(path: unknown): path is string {
+  if (typeof path !== "string" || path.length > 120) return false;
   const segments = path.split("/");
   const name = segments.pop() as string;
   return (
     FILE.test(name) &&
     segments.length <= 3 &&
-    segments.slice(1).every((s) => DIR.test(s) && s !== "node_modules")
+    segments.every((s) => DIR.test(s) && s !== "node_modules")
   );
 }
 
@@ -249,7 +249,12 @@ function prepare(input: VerifyInput, proposal: ProposedPatch): Prepared | undefi
   const { project, approved, artifacts } = input;
   if (typeof project !== "string" || project.trim() !== project) return undefined;
   if (project.length === 0 || project.length > 512) return undefined;
-  if (!approved || !approvedPath(approved.source, "src") || !approvedPath(approved.test, "tests")) {
+  if (
+    !approved ||
+    !approvedPath(approved.source) ||
+    !approvedPath(approved.test) ||
+    approved.source === approved.test
+  ) {
     return undefined;
   }
   if (!artifacts || typeof artifacts !== "object") return undefined;

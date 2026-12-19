@@ -110,7 +110,7 @@ describe("runTirion", () => {
       "--build-base-model": "claude-sonnet-5-5",
       "--deny-tool": "*",
       "--max-model-requests": "1",
-      "--max-output-tokens": "2048",
+      "--max-output-tokens": "16384",
     }))
       expect(args[args.indexOf(flag) + 1]).toBe(value);
     for (const invalid of [

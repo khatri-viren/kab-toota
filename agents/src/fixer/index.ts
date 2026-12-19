@@ -82,21 +82,20 @@ function checkContent(value: unknown, bad: (reason: string) => never, label: str
   return text;
 }
 
-function checkFile(file: unknown, dir: "src" | "tests", label: string) {
+/** The caller approves the exact paths; only their shape is checked here. */
+function checkFile(file: unknown, label: string) {
   const entry = file as { path?: unknown; content?: unknown } | null;
   if (!entry || typeof entry !== "object" || Object.keys(entry).sort().join() !== "content,path") {
     fail(`${label} shape`);
   }
   const path = entry.path;
-  if (typeof path !== "string" || path.length > 120 || !path.startsWith(`${dir}/`)) {
-    fail(`${label} path`);
-  }
+  if (typeof path !== "string" || path.length > 120) fail(`${label} path`);
   const segments = (path as string).split("/");
   const name = segments.pop() as string;
   if (
     !FILE.test(name) ||
     segments.length > 3 ||
-    segments.slice(1).some((s) => !DIR.test(s) || s === "node_modules")
+    segments.some((s) => !DIR.test(s) || s === "node_modules")
   ) {
     fail(`${label} path`);
   }
@@ -152,8 +151,8 @@ function check(input: RepairInput): Checked {
       fail("feedback is not safe text");
     }
   }
-  const source = checkFile(input.source, "src", "source");
-  const test = checkFile(input.test, "tests", "test");
+  const source = checkFile(input.source, "source");
+  const test = checkFile(input.test, "test");
   if (source.path === test.path) fail("files are not distinct");
   return {
     investigation: checkBoundary(input.investigation),

@@ -172,8 +172,9 @@ export function buildTirionArgs(
     "*",
     "--max-model-requests",
     "1",
+    // Room for complete replacements of both approved files (about 48 KB of text at most).
     "--max-output-tokens",
-    "2048",
+    "16384",
     "--cd",
     cwd,
     "--mode",
