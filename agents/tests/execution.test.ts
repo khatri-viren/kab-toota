@@ -361,7 +361,7 @@ test("refuses source archives it cannot reproduce faithfully", async () => {
   }
   const broken = await create({ source: () => Promise.reject(new Error("no commit")) });
   await expect(broken.execute(job("build"), context())).rejects.toMatchObject({
-    code: "setup_failed",
+    code: "unavailable",
     cause: new Error("no commit"),
   });
   expect(calls("run")).toEqual([]);

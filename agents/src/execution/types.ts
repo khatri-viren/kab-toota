@@ -51,15 +51,15 @@ export interface Executor {
 }
 
 export type SandboxErrorCode =
-  /** The container engine cannot be reached or failed to start the job. Retryable. */
+  /** Docker or this machine failed, for example because its disk is full. Retryable. */
   | "unavailable"
   /** The runtime is not in the approved image list, or its image is not present locally. */
   | "unsupported_runtime"
   /** `repro` or `suite` was requested for a commit without a successful build. */
   | "build_required"
-  /** The sandbox could not unpack its inputs, for example because they exceed the disk limit. */
+  /** This commit does not fit the sandbox: its files are unsupported or exceed a limit. */
   | "setup_failed"
-  /** The pinned external repro files are missing, unsafe, or changed after they were approved. */
+  /** Pinned repro files or dependencies are missing, unsafe, or changed after approval. */
   | "invalid_input";
 
 export class SandboxError extends Error {

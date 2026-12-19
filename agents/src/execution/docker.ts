@@ -287,7 +287,7 @@ export class Docker {
     const saved = saveTo
       ? pipeline(
           stdout,
-          limiter(limits.archiveBytes, () => halt("failed", "archive limit exceeded")),
+          limiter(limits.archiveBytes, () => halt("failed", "Build archive is too large")),
           createWriteStream(saveTo, { flags: "wx", mode: 0o600 }),
         ).catch((error: unknown) => halt("failed", error))
       : stdout.on("data", (chunk: Buffer) => capture.write(chunk));
@@ -329,10 +329,9 @@ export class Docker {
     }
     if (spawnError) throw unavailable("Docker could not be started", spawnError);
     if (failure !== undefined) {
-      const detail = typeof failure === "string" ? `: ${failure}` : "";
-      throw new SandboxError("setup_failed", `Sandbox files could not be transferred${detail}`, {
-        cause: failure,
-      });
+      // Exceeding a limit is a property of the commit. Anything else, such as a full disk, is ours.
+      if (typeof failure === "string") throw new SandboxError("setup_failed", failure);
+      throw unavailable("Sandbox files could not be transferred", failure);
     }
 
     // Docker reports its own failures as 125. A target that exits 125 is refused as well.

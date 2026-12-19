@@ -175,7 +175,7 @@ export async function createDockerExecutor(
     if (!(await exists(link))) return null;
     const key = await readFile(link, "utf8");
     if (!digest.safeParse(key).success || !(await exists(dependencyTar(key)))) {
-      throw new SandboxError("setup_failed", "Prefetched dependencies are missing or corrupt");
+      throw new SandboxError("invalid_input", "Prefetched dependencies are missing or corrupt");
     }
     return key;
   };
@@ -252,7 +252,8 @@ export async function createDockerExecutor(
           } catch (error) {
             if (error instanceof SandboxError) throw error;
             const message = "The source archive could not be created";
-            throw new SandboxError("setup_failed", message, { cause: error });
+            // A problem on this machine, never evidence about the commit.
+            throw new SandboxError("unavailable", message, { cause: error });
           }
           inputs[0] = source;
           if (dependencies) {
