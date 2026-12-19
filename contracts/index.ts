@@ -92,7 +92,7 @@ export const RunEvent = z.strictObject({
   seq: z.int().positive(),
   at: z.iso.datetime(),
   stage: z.enum(["run", ...stages]),
-  event: z.enum(["started", "completed", "skipped", "failed", "resumed", "finished"]),
+  event: z.enum(["started", "progress", "completed", "skipped", "failed", "resumed", "finished"]),
   attempt,
   status: id,
   summary: text,

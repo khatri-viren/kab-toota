@@ -10,6 +10,7 @@
 import { createHash } from "node:crypto";
 import { InvestigationResult, PatchProposal } from "../../../contracts/index.js";
 import { MAX_PROMPT_BYTES } from "../integrations/tirion/index.js";
+import { approvedRepairPath } from "./paths.js";
 
 export interface RepairInput {
   investigation: InvestigationResult;
@@ -31,8 +32,6 @@ const MAX_FILE_BYTES = 24 * 1024;
 const MAX_FILE_LINES = 2000;
 const MAX_RESPONSE_BYTES = 128 * 1024;
 const CONTEXT = 3;
-const DIR = /^[A-Za-z0-9_-]+$/;
-const FILE = /^[A-Za-z0-9_-]+(?:\.[A-Za-z0-9_-]+)*\.(?:js|ts)$/;
 /** Control, bidi-override and BOM characters; tab and LF are allowed only when `allowed` lists them. */
 function unsafeChars(text: string, allowed = "\n\t"): boolean {
   for (const char of text) {
@@ -82,25 +81,14 @@ function checkContent(value: unknown, bad: (reason: string) => never, label: str
   return text;
 }
 
-function checkFile(file: unknown, dir: "src" | "tests", label: string) {
+function checkFile(file: unknown, dir: "src" | "tests", label: string, caseId: string) {
   const entry = file as { path?: unknown; content?: unknown } | null;
   if (!entry || typeof entry !== "object" || Object.keys(entry).sort().join() !== "content,path") {
     fail(`${label} shape`);
   }
   const path = entry.path;
-  if (typeof path !== "string" || path.length > 120 || !path.startsWith(`${dir}/`)) {
-    fail(`${label} path`);
-  }
-  const segments = (path as string).split("/");
-  const name = segments.pop() as string;
-  if (
-    !FILE.test(name) ||
-    segments.length > 3 ||
-    segments.slice(1).some((s) => !DIR.test(s) || s === "node_modules")
-  ) {
-    fail(`${label} path`);
-  }
-  return { path: path as string, content: checkContent(entry.content, fail, `${label} content`) };
+  if (!approvedRepairPath(path, dir, caseId)) fail(`${label} path`);
+  return { path, content: checkContent(entry.content, fail, `${label} content`) };
 }
 
 interface Checked {
@@ -152,11 +140,12 @@ function check(input: RepairInput): Checked {
       fail("feedback is not safe text");
     }
   }
-  const source = checkFile(input.source, "src", "source");
-  const test = checkFile(input.test, "tests", "test");
+  const investigation = checkBoundary(input.investigation);
+  const source = checkFile(input.source, "src", "source", investigation.caseId);
+  const test = checkFile(input.test, "tests", "test", investigation.caseId);
   if (source.path === test.path) fail("files are not distinct");
   return {
-    investigation: checkBoundary(input.investigation),
+    investigation,
     attempt: attempt as 1 | 2,
     feedback: note,
     source,

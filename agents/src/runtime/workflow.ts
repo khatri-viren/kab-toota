@@ -3,8 +3,9 @@ import { renameSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { z } from "zod";
 import {
-  id,
   InvestigationResult,
+  id,
+  type JobContext,
   MorningReport,
   PatchProposal,
   type RegressionCase,
@@ -15,17 +16,17 @@ import {
 import { writeReport } from "../reporting/index.js";
 import { describeCase, reconcile } from "../scribe/index.js";
 import { BudgetState, emptyBudget, spentMicros } from "./budget.js";
+import { fixtureDriver } from "./fixtures.js";
+import { openJournal } from "./journal.js";
+import { runSteps } from "./omega.js";
+import { freezeQueue, nextCase } from "./queue.js";
+import type { RepairContext, RepairDriver } from "./repair.js";
 import {
   type VerificationContext,
   type VerificationServices,
   verificationProgress,
   verifyWithProgress,
 } from "./verification.js";
-import { fixtureDriver } from "./fixtures.js";
-import { openJournal } from "./journal.js";
-import { freezeQueue, nextCase } from "./queue.js";
-import type { RepairContext, RepairDriver } from "./repair.js";
-import { runSteps } from "./omega.js";
 
 const outcome = MorningReport.shape.cases.element;
 const state = z.strictObject({
@@ -45,8 +46,11 @@ type State = z.infer<typeof state>;
 
 // Synthetic workers cannot certify a fix. Only the explicit sample preflight supplies a live driver.
 export interface DemoWorkers {
-  investigator: (item: RegressionCase) => Promise<boolean>;
-  bisector: (item: RegressionCase) => Promise<InvestigationResult>;
+  investigator: (
+    item: RegressionCase,
+    context: JobContext,
+  ) => Promise<boolean | InvestigationResult>;
+  bisector: (item: RegressionCase, context: JobContext) => Promise<InvestigationResult>;
   fixer: (
     result: InvestigationResult,
     attempt: number,
@@ -88,6 +92,13 @@ export interface VerifiedOptions extends Omit<DemoOptions, "workers" | "driver">
   driver: RepairDriver;
   services: VerificationServices;
   reportsDir: string;
+  /** Digest of caller policy (approved paths, upload opt-in). A resume must present the same one. */
+  binding?: string;
+  /**
+   * Called with the journal-committed proposal and artifacts just before each verification, also
+   * after a resume, so a service can answer from committed state rather than memory.
+   */
+  beforeVerify?: (patch: PatchProposal, context: VerificationContext) => void;
 }
 export function runWithVerification(options: VerifiedOptions) {
   const { services, reportsDir } = options;
@@ -106,16 +117,51 @@ export function runWithVerification(options: VerifiedOptions) {
       ...options,
       workers: {
         ...options.workers,
-        verifier: (patch, context) => verifyWithProgress(patch, context, services, false),
+        verifier: (patch, context) => {
+          options.beforeVerify?.(patch, context);
+          return verifyWithProgress(patch, context, services, false);
+        },
       },
     },
-    { servicesId: id.parse(services.id), reportsDir },
+    {
+      servicesId: id.parse(services.id),
+      reportsDir,
+      binding: z
+        .string()
+        .regex(/^[a-f0-9]{64}$/)
+        .optional()
+        .parse(options.binding),
+    },
   );
 }
 
+export interface DiagnosisOptions extends Omit<DemoOptions, "workers" | "driver"> {
+  workers: Pick<DemoWorkers, "investigator" | "bisector">;
+}
+
+/** No driver or verification callbacks exist in this mode. */
+export function runDiagnosis(options: DiagnosisOptions) {
+  if (
+    [...options.queue, ...(options.reserve ?? [])].some((item) =>
+      item.repository.startsWith("fixture:"),
+    )
+  )
+    throw new Error("Fixture cases cannot run in live mode");
+  return runWorkflow(options, {
+    servicesId: "diagnosis-v1",
+    reportsDir: join(options.stateDir, id.parse(options.runId), "reports"),
+    diagnosisOnly: true,
+  });
+}
+
 async function runWorkflow(
-  options: DemoOptions,
-  live: { servicesId: string; reportsDir: string } | null,
+  options: DemoOptions | DiagnosisOptions,
+  live: {
+    servicesId: string;
+    reportsDir: string;
+    diagnosisOnly?: boolean;
+    binding?: string;
+  } | null,
 ): Promise<MorningReport | undefined> {
   const synthetic = live === null;
   const { stateDir, executionSha, resume, workers } = options;
@@ -125,12 +171,14 @@ async function runWorkflow(
     .int()
     .nonnegative()
     .parse(options.targetMs ?? 0);
-  const driver = options.driver ?? fixtureDriver;
+  const driver = "driver" in options && options.driver ? options.driver : fixtureDriver;
   const fingerprint = createHash("sha256")
     .update(
       JSON.stringify({
         version: 3,
         verifier: live?.servicesId ?? null,
+        diagnosisOnly: live?.diagnosisOnly,
+        ...(live?.binding ? { binding: live.binding } : {}),
         executionSha,
         queue,
         targetMs,
@@ -164,6 +212,7 @@ async function runWorkflow(
       event: RunEvent["event"],
       caseId: string | null = null,
       attempt = 1,
+      progress?: string,
     ) => {
       const at = new Date(Date.now()).toISOString();
       const repair = stage === "fixer" && event === "completed" ? current.patch : undefined;
@@ -182,13 +231,19 @@ async function runWorkflow(
           event,
           attempt,
           status: verified?.decision ?? repair?.status ?? event,
-          summary: repair
-            ? `${label}repair ${repair.status}; run spend (micros): ${spentMicros(current.budget) ?? "unknown"}`
-            : `${label}${stage} ${verified?.decision ?? event}`,
+          summary:
+            progress ??
+            (repair
+              ? `${label}repair ${repair.status}; run spend (micros): ${spentMicros(current.budget) ?? "unknown"}`
+              : `${label}${stage} ${verified?.decision ?? event}`),
           evidenceRefs:
             repair?.status === "proposed"
               ? [repair.test.ref, repair.implementation.ref]
-              : (verified?.evidenceRefs ?? []),
+              : (verified?.evidenceRefs ??
+                (event === "completed" && (stage === "investigator" || stage === "bisector")
+                  ? current.investigation?.evidenceRefs
+                  : undefined) ??
+                []),
           ...(stage === "run" && event === "started" ? { executionSha } : {}),
           ...(event === "finished" ? { elapsedMs: current.report?.elapsedMs } : {}),
         }),
@@ -252,64 +307,101 @@ async function runWorkflow(
           paused = options.stopAfter === stage;
         },
       });
-      const repair = (attempt: number) => [
-        step(
-          "fixer",
-          async () => {
-            const investigation = InvestigationResult.parse(current.investigation);
-            const patch = PatchProposal.parse(
-              await workers.fixer(investigation, attempt, current.verification?.feedback ?? null, {
-                driver,
-                deadlineMs,
-                signal: options.signal,
-                state: current,
-                checkpoint: () => journal.commit(current),
-              }),
-            );
-            match(patch);
-            if (patch.attempt !== attempt || patch.base !== item.bad)
-              throw new Error("Patch does not match requested base or attempt");
-            current.patch = patch;
-            delete current.verification;
-          },
-          attempt,
-        ),
-        step(
-          "verifier",
-          async () => {
-            const patch = PatchProposal.parse(current.patch);
-            const verification = VerificationResult.parse(
-              await workers.verifier(patch, {
-                item,
-                deadlineMs,
-                signal: options.signal ?? new AbortController().signal,
-                investigation: InvestigationResult.parse(current.investigation),
-                artifacts: current.artifacts,
-                progress: current.verificationProgress,
-                save(progress) {
-                  current.verificationProgress = progress;
-                  journal.commit(current);
-                },
-              }),
-            );
-            match(verification);
-            if (
-              verification.attempt !== attempt ||
-              (synthetic && verification.decision === "ready_for_review")
+      const job = (stage: "investigator" | "bisector"): JobContext => ({
+        runId,
+        caseId,
+        deadlineMs,
+        signal: options.signal ?? new AbortController().signal,
+        progress(summary) {
+          // Do not project arbitrary repository output or worker text into public events.
+          if (
+            /^(?:Testing [a-f0-9]{12}, run [12]|Running (?:build|repro|suite) at [a-f0-9]{12})$/.test(
+              summary,
             )
-              throw new Error("Demo cannot certify a repair or reuse a stale attempt");
-            current.verification = verification;
-            delete current.verificationProgress;
-          },
-          attempt,
-        ),
-      ];
+          )
+            record(stage, "progress", caseId, 1, summary);
+        },
+      });
+      const repair = (attempt: number) =>
+        live?.diagnosisOnly || !("fixer" in workers)
+          ? []
+          : [
+              step(
+                "fixer",
+                async () => {
+                  const investigation = InvestigationResult.parse(current.investigation);
+                  const patch = PatchProposal.parse(
+                    await workers.fixer(
+                      investigation,
+                      attempt,
+                      current.verification?.feedback ?? null,
+                      {
+                        driver,
+                        deadlineMs,
+                        signal: options.signal,
+                        state: current,
+                        checkpoint: () => journal.commit(current),
+                      },
+                    ),
+                  );
+                  match(patch);
+                  if (patch.attempt !== attempt || patch.base !== item.bad)
+                    throw new Error("Patch does not match requested base or attempt");
+                  current.patch = patch;
+                  delete current.verification;
+                },
+                attempt,
+              ),
+              step(
+                "verifier",
+                async () => {
+                  const patch = PatchProposal.parse(current.patch);
+                  const verification = VerificationResult.parse(
+                    await workers.verifier(patch, {
+                      item,
+                      deadlineMs,
+                      signal: options.signal ?? new AbortController().signal,
+                      investigation: InvestigationResult.parse(current.investigation),
+                      artifacts: current.artifacts,
+                      progress: current.verificationProgress,
+                      save(progress) {
+                        current.verificationProgress = progress;
+                        journal.commit(current);
+                      },
+                    }),
+                  );
+                  match(verification);
+                  if (
+                    verification.attempt !== attempt ||
+                    (synthetic && verification.decision === "ready_for_review")
+                  )
+                    throw new Error("Demo cannot certify a repair or reuse a stale attempt");
+                  current.verification = verification;
+                  delete current.verificationProgress;
+                },
+                attempt,
+              ),
+            ];
       await runSteps([
         step("investigator", async () => {
-          current.endpoints = z.boolean().parse(await workers.investigator(item));
+          const endpoints = await workers.investigator(item, job("investigator"));
+          if (typeof endpoints === "boolean") {
+            current.endpoints = endpoints;
+            return;
+          }
+          const result = InvestigationResult.parse(endpoints);
+          match(result);
+          if (
+            result.good !== item.good ||
+            result.bad !== item.bad ||
+            result.verdict === "identified"
+          )
+            throw new Error("Invalid endpoint rejection");
+          current.investigation = result;
+          current.endpoints = false;
         }),
         step("bisector", async () => {
-          const result = InvestigationResult.parse(await workers.bisector(item));
+          const result = InvestigationResult.parse(await workers.bisector(item, job("bisector")));
           match(result);
           if (result.good !== item.good || result.bad !== item.bad)
             throw new Error("Mismatched endpoints");
