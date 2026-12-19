@@ -1,6 +1,7 @@
 import { randomBytes } from "node:crypto";
 import { chmod, mkdir, readFile, realpath, rm, stat } from "node:fs/promises";
 import { join } from "node:path";
+import { z } from "zod";
 import { type JobContext, RegressionCase } from "../../../contracts/index.js";
 import { type ContainerResult, Docker, type Limits } from "./docker.js";
 import { createEvidenceStore } from "./evidence.js";
@@ -56,7 +57,28 @@ export interface DependencyInput {
   packageLock?: string;
 }
 
+/** A patched tree to build and check, for the Verifier. */
+export interface CheckJob {
+  manifest: RegressionCase;
+  /** The commit the tree was derived from. */
+  commit: string;
+  /** `test` runs `testCommand`; `repro` and `suite` run the manifest's commands. */
+  operation: "test" | "repro" | "suite";
+  testCommand?: readonly string[];
+  /** Hashes of the diffs `tree` applies, in order, for the evidence. */
+  diffSha256: readonly string[];
+  /** Writes the complete tree to `destination` as a tar file. Its `SandboxError`s propagate. */
+  tree(destination: string): Promise<void>;
+}
+
+export type CheckResult = Awaited<ReturnType<Executor["execute"]>> & { buildFailed: boolean };
+
 export interface DockerExecutor extends Executor {
+  /**
+   * Builds a tree and, if that succeeds, runs one command in the same fresh sandbox, under the
+   * same limits, deadline and evidence rules as `execute`. Nothing is saved but the evidence.
+   */
+  check(job: CheckJob, context: JobContext): Promise<CheckResult>;
   /**
    * Downloads a case's locked dependencies for its offline builds. The only step with network
    * access, for use in preflight. It changes the case's environment, so it comes before any build.
@@ -75,6 +97,8 @@ export interface DockerExecutor extends Executor {
 
 // Target commands arrive as positional arguments and are never part of this text. Setup errors
 // exit before the ready line. `exec --` keeps shell builtins from being run as commands.
+// `check` takes a marker, the build's argument count, the build and then the command; the build's
+// first `count` arguments are selected by rotating them to the end of the subshell's arguments.
 const JOB_SCRIPT = `
 nonce=$1 mode=$2 blocks=$3
 shift 3
@@ -85,6 +109,23 @@ if [ "$blocks" -gt 0 ]; then
 fi
 tar -xof - || exit 1
 printf '%s ready\\n' "$nonce" >&2
+if [ "$mode" = check ]; then
+  marker=$1 count=$2
+  shift 2
+  (n=$# i=0
+  for arg in "$@"; do
+    i=$((i + 1))
+    if [ "$i" -le "$count" ]; then set -- "$@" "$arg"; fi
+  done
+  shift "$n"
+  exec -- "$@") </dev/null >&2 || {
+    status=$?
+    printf '\\n%s build failed\\n' "$marker" >&2
+    exit "$status"
+  }
+  shift "$count"
+  exec -- "$@" </dev/null 2>&1
+fi
 if [ "$mode" != build ]; then exec -- "$@" </dev/null 2>&1; fi
 (exec -- "$@") </dev/null >&2 || exit
 tar -cf - . || { printf '\\n%s unsaved\\n' "$nonce" >&2; exit 125; }
@@ -98,6 +139,11 @@ npm ci --ignore-scripts --no-audit --no-fund </dev/null >&2 || exit
 mkdir -p node_modules
 tar -cf - node_modules || { printf '\\n%s unsaved\\n' "$nonce" >&2; exit 125; }
 `;
+
+const checkInput = z.object({
+  command: z.array(z.string().min(1)).min(1),
+  hashes: z.array(digest).max(2),
+});
 
 const RUN_ID = /^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$/;
 
@@ -310,6 +356,82 @@ export async function createDockerExecutor(
         outputTruncated: result.outputTruncated,
       });
       return { ...outcome, evidenceRefs: [ref] };
+    },
+
+    async check(job, context) {
+      const manifest = checkManifest(job.manifest);
+      const { commit, operation } = job;
+      const { runId, signal } = context;
+      checkCommit(commit);
+      checkRunId(runId);
+      const command = operation === "test" ? job.testCommand : manifest[operation];
+      const parsed = checkInput.safeParse({ command, hashes: job.diffSha256 });
+      if (!parsed.success || !["test", "repro", "suite"].includes(operation)) {
+        throw new SandboxError("invalid_input", "Invalid check", { cause: parsed.error });
+      }
+      const { image, snapshot, dependencies, environment } = await resolve(manifest);
+      // Lets the script report a failed build apart from a failed command.
+      const marker = randomBytes(16).toString("hex");
+      const buildFailedLine = `\n${marker} build failed\n`;
+
+      const run = async (dir: string): Promise<ContainerResult> => {
+        if (snapshot) await verifyCase(caseDir(snapshot), snapshot, limits.archiveBytes);
+        const tree = join(dir, "tree.tar");
+        try {
+          await job.tree(tree);
+          await checkSourceTar(tree, limits.archiveBytes);
+        } catch (error) {
+          if (error instanceof SandboxError) throw error;
+          throw new SandboxError("unavailable", "The tree could not be prepared", { cause: error });
+        }
+        const inputs = [tree];
+        let blocks = 0;
+        if (dependencies) {
+          blocks = Math.ceil((await stat(tree)).size / TAR_BLOCK);
+          inputs.push(dependencyTar(dependencies));
+        }
+        const late = overdue(context);
+        if (late) return late;
+        const { build } = manifest;
+        return docker.run({
+          ...{ image, runId, caseId: manifest.caseId, limits, signal },
+          mount: snapshot ? { source: caseDir(snapshot), target: "/case" } : undefined,
+          script: JOB_SCRIPT,
+          args: ["check", `${blocks}`, marker, `${build.length}`, ...build, ...parsed.data.command],
+          input: () => concatTars(inputs),
+          timeoutMs: timeLeft(manifest, context),
+        });
+      };
+
+      context.progress(`Checking ${operation} on a patched ${commit.slice(0, 12)}`);
+      const result = overdue(context) ?? (await withTemporary(runId, run));
+      const { exitCode, timedOut, cancelled, durationMs } = result;
+      const at = result.output.lastIndexOf(buildFailedLine);
+      const buildFailed = at >= 0 && exitCode !== 0;
+      const output = buildFailed
+        ? result.output.slice(0, at) + result.output.slice(at + buildFailedLine.length)
+        : result.output;
+      const outcome = {
+        exitCode,
+        timedOut,
+        cancelled,
+        durationMs,
+        signal: durationMs > 0 && (timedOut || cancelled) ? "SIGKILL" : null,
+      };
+      const ref = await evidence.put({
+        schemaVersion: 1,
+        caseId: manifest.caseId,
+        commit,
+        operation,
+        command: parsed.data.command,
+        environment,
+        diffSha256: parsed.data.hashes,
+        buildFailed,
+        ...outcome,
+        output,
+        outputTruncated: result.outputTruncated,
+      });
+      return { ...outcome, buildFailed, evidenceRefs: [ref] };
     },
 
     async discard(manifest, commit) {
