@@ -18,6 +18,9 @@ export const DEFAULT_MAX_OUTPUT_BYTES = 1024 * 1024;
 export const MAX_PROMPT_BYTES = 128 * 1024;
 const DEFAULT_KILL_GRACE_MS = 10_000;
 
+export const sampleModels = { "claude-plan": "claude-sonnet-5-5", chatgpt: "gpt-6-luna" } as const;
+export type SampleProfile = keyof typeof sampleModels;
+
 export interface TirionRequest {
   /** Absolute path of an isolated, trusted workspace (a clean copy of the bad tree). */
   readonly cwd: string;
@@ -26,6 +29,8 @@ export interface TirionRequest {
   /** Integer wall-clock bound passed to `--timeout`, 1..900. */
   readonly timeoutSeconds: number;
   readonly signal?: AbortSignal;
+  /** Pin the subscription profile for the opt-in sample; never silently use the default model. */
+  readonly profile?: SampleProfile;
 }
 
 export interface TirionOptions {
@@ -136,8 +141,22 @@ export function buildTirionEnv(
 }
 
 /** Exact argv (without the executable). Exported so tests pin the safety flags. */
-export function buildTirionArgs(cwd: string, prompt: string, timeoutSeconds: number): string[] {
+export function buildTirionArgs(
+  cwd: string,
+  prompt: string,
+  timeoutSeconds: number,
+  profile?: TirionRequest["profile"],
+): string[] {
   return [
+    ...(profile
+      ? ["--build-provider-profile", profile, "--build-base-model", sampleModels[profile]]
+      : []),
+    "--deny-tool",
+    "*",
+    "--max-model-requests",
+    "1",
+    "--max-output-tokens",
+    "2048",
     "--cd",
     cwd,
     "--mode",
@@ -164,7 +183,12 @@ function validateRequest(req: TirionRequest): string | null {
   if (typeof req.prompt !== "string" || req.prompt.trim() === "" || req.prompt.includes("\0")) {
     return "prompt must be non-empty text without NUL bytes";
   }
-  if (req.prompt.startsWith("@")) return "prompt must not start with '@' (file-input syntax)";
+  if (/^\s*[@/]/.test(req.prompt)) return "file references and slash commands are not permitted";
+  if (
+    req.profile !== undefined &&
+    (typeof req.profile !== "string" || !Object.hasOwn(sampleModels, req.profile))
+  )
+    return "unsupported profile";
   if (Buffer.byteLength(req.prompt) > MAX_PROMPT_BYTES) return "prompt is too large";
   if (
     !Number.isInteger(req.timeoutSeconds) ||
@@ -195,7 +219,16 @@ export function parseResultJson(
     return { error: "result reports an error" };
   }
   // https://www.tirioncode.com/docs/automation/ — never interpret diagnostics as a patch.
-  if (obj.outcome !== "completed" && obj.outcome !== "success") {
+  const outcome = obj.outcome;
+  const completed =
+    typeof outcome === "object" && outcome !== null && "status" in outcome
+      ? outcome.status === "completed"
+      : outcome === "completed" || outcome === "success";
+  if (
+    !completed ||
+    (obj.exit_classification !== undefined && obj.exit_classification !== "success") ||
+    (obj.exit_code !== undefined && obj.exit_code !== 0)
+  ) {
     return { error: "unsuccessful or unknown outcome" };
   }
   if (typeof obj.final_text !== "string" || !obj.final_text.trim()) {
@@ -263,7 +296,7 @@ export async function runTirion(
     try {
       child = spawnFn(
         options.command ?? "tirion",
-        buildTirionArgs(cwd, req.prompt, req.timeoutSeconds),
+        buildTirionArgs(cwd, req.prompt, req.timeoutSeconds, req.profile),
         {
           cwd,
           env: buildTirionEnv(options.env ?? process.env, options.extraEnvKeys),

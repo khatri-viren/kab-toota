@@ -92,6 +92,54 @@ describe("runTirion", () => {
     }
   });
 
+  it("accepts the current nested outcome and pins a one-request, tool-free sample", async () => {
+    const result = {
+      outcome: { status: "completed" },
+      exit_classification: "success",
+      exit_code: 0,
+      final_text: "ok",
+    };
+    const h = harness((c) => c.finish(0, JSON.stringify(result)));
+    expect(await runTirion(req({ profile: "claude-plan" }), { spawnFn: h.spawnFn })).toMatchObject({
+      ok: true,
+      text: "ok",
+    });
+    const args = h.calls[0].args;
+    for (const [flag, value] of Object.entries({
+      "--build-provider-profile": "claude-plan",
+      "--build-base-model": "claude-sonnet-5-5",
+      "--deny-tool": "*",
+      "--max-model-requests": "1",
+      "--max-output-tokens": "2048",
+    }))
+      expect(args[args.indexOf(flag) + 1]).toBe(value);
+    for (const invalid of [
+      { exit_code: 1 },
+      { exit_classification: "cancelled" },
+      { outcome: { status: "incomplete" } },
+      { outcome: { status: "failed" } },
+      { outcome: null },
+    ]) {
+      expect(parseResultJson(JSON.stringify({ ...result, ...invalid }))).toHaveProperty("error");
+    }
+  });
+
+  it("pins ChatGPT to Luna with no model fallback and refuses unknown routes before spawn", async () => {
+    const h = harness((child) => child.finish(75));
+    for (const profile of ["openai", "constructor", "", "__proto__"]) {
+      expect(
+        await runTirion(req({ profile: profile as never }), { spawnFn: h.spawnFn }),
+      ).toMatchObject({ kind: "invalid_request" });
+    }
+    await runTirion(req({ profile: "chatgpt" }), { spawnFn: h.spawnFn });
+    expect(h.calls).toHaveLength(1);
+    const args = h.calls[0].args;
+    expect(args[args.indexOf("--build-provider-profile") + 1]).toBe("chatgpt");
+    expect(args[args.indexOf("--build-base-model") + 1]).toBe("gpt-6-luna");
+    expect(args[args.indexOf("--max-model-requests") + 1]).toBe("1");
+    expect(args[args.indexOf("--deny-tool") + 1]).toBe("*");
+  });
+
   it("keeps a hyphen-leading prompt as a prompt value", () => {
     const args = buildTirionArgs("/w", "--mode build", 5);
     expect(args.at(-1)).toBe("--prompt=--mode build");
@@ -207,6 +255,8 @@ describe("runTirion", () => {
       req({ cwd: join(dir, "missing") }),
       req({ prompt: "" }),
       req({ prompt: "@/etc/passwd" }),
+      req({ prompt: "  /help" }),
+      req({ prompt: "\n@input" }),
       req({ prompt: "a\0b" }),
       req({ prompt: "x".repeat(200 * 1024) }),
       req({ timeoutSeconds: 0 }),

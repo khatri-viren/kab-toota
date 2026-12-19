@@ -7,18 +7,25 @@ import {
   InvestigationResult,
   MorningReport,
   PatchProposal,
-  RegressionCase,
+  type RegressionCase,
   RunEvent,
   type Stage,
   VerificationResult,
 } from "../../../contracts/index.js";
+import { BudgetState, emptyBudget, spentMicros } from "./budget.js";
+import { fixtureDriver } from "./fixtures.js";
 import { openJournal } from "./journal.js";
+import { freezeQueue, nextCase } from "./queue.js";
+import type { RepairContext, RepairDriver } from "./repair.js";
 import { runSteps } from "./omega.js";
 
 const outcome = MorningReport.shape.cases.element;
 const state = z.strictObject({
   events: z.array(RunEvent),
   results: z.array(outcome),
+  active: z.strictObject({ caseId: id, deadlineMs: z.int().positive() }).optional(),
+  budget: BudgetState,
+  artifacts: z.record(id, z.string()),
   endpoints: z.boolean().optional(),
   investigation: InvestigationResult.optional(),
   patch: PatchProposal.optional(),
@@ -28,7 +35,7 @@ const state = z.strictObject({
 type State = z.infer<typeof state>;
 type CaseOutcome = z.infer<typeof outcome>;
 
-// Only deterministic, replay-safe workers are permitted in the demo. No credentials or live targets.
+// Synthetic workers cannot certify a fix. Only the explicit sample preflight supplies a live driver.
 export interface DemoWorkers {
   investigator: (item: RegressionCase) => Promise<boolean>;
   bisector: (item: RegressionCase) => Promise<InvestigationResult>;
@@ -36,6 +43,7 @@ export interface DemoWorkers {
     result: InvestigationResult,
     attempt: number,
     feedback: string | null,
+    context: RepairContext,
   ) => Promise<PatchProposal>;
   verifier: (patch: PatchProposal) => Promise<VerificationResult>;
   scribe: (item: RegressionCase, current: Readonly<State>) => Promise<CaseOutcome>;
@@ -45,6 +53,10 @@ export interface DemoOptions {
   runId: string;
   executionSha: string;
   queue: RegressionCase[];
+  reserve?: RegressionCase[];
+  targetMs?: number;
+  driver?: RepairDriver;
+  signal?: AbortSignal;
   resume: boolean;
   stopAfter?: Stage;
   workers: DemoWorkers;
@@ -62,11 +74,24 @@ function exportEvents(dir: string, events: RunEvent[]) {
 export async function runDemo(options: DemoOptions): Promise<MorningReport | undefined> {
   const { stateDir, executionSha, resume, workers } = options;
   const runId = id.parse(options.runId);
-  const queue = z.array(RegressionCase).min(1).parse(options.queue);
-  if (new Set(queue.map((item) => item.caseId)).size !== queue.length)
-    throw new Error("Duplicate case IDs");
+  const queue = freezeQueue(options.queue, options.reserve);
+  const targetMs = z
+    .int()
+    .nonnegative()
+    .parse(options.targetMs ?? 0);
+  const driver = options.driver ?? fixtureDriver;
   const fingerprint = createHash("sha256")
-    .update(JSON.stringify({ version: 1, executionSha, queue }))
+    .update(
+      JSON.stringify({
+        version: 2,
+        executionSha,
+        queue,
+        targetMs,
+        driver: driver.id,
+        limits: driver.limits,
+        maxMicros: driver.maxMicros,
+      }),
+    )
     .digest("hex");
   const journal = openJournal(stateDir, runId, fingerprint);
   const dir = join(stateDir, runId);
@@ -74,7 +99,10 @@ export async function runDemo(options: DemoOptions): Promise<MorningReport | und
     const saved = journal.read();
     if (resume && saved === undefined) throw new Error("No checkpoint to resume");
     if (!resume && saved !== undefined) throw new Error("Run exists. Resume it or use a new ID.");
-    const current: State = saved === undefined ? { events: [], results: [] } : state.parse(saved);
+    const current: State =
+      saved === undefined
+        ? { events: [], results: [], budget: emptyBudget(), artifacts: {} }
+        : state.parse(saved);
     if (current.report) {
       exportEvents(dir, current.events);
       return current.report;
@@ -85,7 +113,8 @@ export async function runDemo(options: DemoOptions): Promise<MorningReport | und
       caseId: string | null = null,
       attempt = 1,
     ) => {
-      const at = new Date().toISOString();
+      const at = new Date(Date.now()).toISOString();
+      const repair = stage === "fixer" && event === "completed" ? current.patch : undefined;
       current.events.push(
         RunEvent.parse({
           schemaVersion: 1,
@@ -97,9 +126,12 @@ export async function runDemo(options: DemoOptions): Promise<MorningReport | und
           stage,
           event,
           attempt,
-          status: event,
-          summary: `Synthetic ${stage} ${event}`,
-          evidenceRefs: [],
+          status: repair?.status ?? event,
+          summary: repair
+            ? `Synthetic repair ${repair.status}; run spend (micros): ${spentMicros(current.budget) ?? "unknown"}`
+            : `Synthetic ${stage} ${event}`,
+          evidenceRefs:
+            repair?.status === "proposed" ? [repair.test.ref, repair.implementation.ref] : [],
           ...(stage === "run" && event === "started" ? { executionSha } : {}),
           ...(event === "finished" ? { elapsedMs: current.report?.elapsedMs } : {}),
         }),
@@ -108,8 +140,21 @@ export async function runDemo(options: DemoOptions): Promise<MorningReport | und
       exportEvents(dir, current.events);
     };
     record("run", resume ? "resumed" : "started");
-    for (const item of queue.slice(current.results.length)) {
+    const start = current.events[0].at;
+    while (true) {
+      options.signal?.throwIfAborted();
+      // Once selected, a reserve case stays active even if a restart crosses the target.
+      const item = nextCase(
+        queue,
+        current.results.map((r) => r.caseId),
+        current.active ? 0 : Date.now() - Date.parse(start),
+        targetMs,
+      );
+      if (!item) break;
       const { caseId } = item;
+      current.active ??= { caseId, deadlineMs: Date.now() + 90 * 60_000 };
+      if (current.active.caseId !== caseId) throw new Error("Mismatched active case");
+      const deadlineMs = current.active.deadlineMs;
       let paused = false;
       const match = (result: { runId: string; caseId: string }) => {
         if (result.runId !== runId || result.caseId !== caseId)
@@ -133,7 +178,9 @@ export async function runDemo(options: DemoOptions): Promise<MorningReport | und
           if (
             stage === "fixer" &&
             (current.investigation?.verdict !== "identified" ||
-              (attempt === 2 && current.verification?.decision !== "needs_work"))
+              (attempt === 2 &&
+                (current.verification?.decision !== "needs_work" ||
+                  !current.verification.feedback)))
           )
             return;
           if (
@@ -141,6 +188,7 @@ export async function runDemo(options: DemoOptions): Promise<MorningReport | und
             (current.patch?.status !== "proposed" || current.patch.attempt !== attempt)
           )
             return;
+          options.signal?.throwIfAborted();
           record(stage, "started", caseId, attempt);
           await execute();
           record(stage, "completed", caseId, attempt);
@@ -153,7 +201,13 @@ export async function runDemo(options: DemoOptions): Promise<MorningReport | und
           async () => {
             const investigation = InvestigationResult.parse(current.investigation);
             const patch = PatchProposal.parse(
-              await workers.fixer(investigation, attempt, current.verification?.feedback ?? null),
+              await workers.fixer(investigation, attempt, current.verification?.feedback ?? null, {
+                driver,
+                deadlineMs,
+                signal: options.signal,
+                state: current,
+                checkpoint: () => journal.commit(current),
+              }),
             );
             match(patch);
             if (patch.attempt !== attempt || patch.base !== item.bad)
@@ -206,6 +260,7 @@ export async function runDemo(options: DemoOptions): Promise<MorningReport | und
           )
             throw new Error("Report does not match evidence");
           current.results.push(result);
+          delete current.active;
           delete current.endpoints;
           delete current.investigation;
           delete current.patch;
@@ -214,8 +269,7 @@ export async function runDemo(options: DemoOptions): Promise<MorningReport | und
       ]);
       if (paused) return undefined;
     }
-    const start = current.events[0].at;
-    const end = new Date().toISOString();
+    const end = new Date(Date.now()).toISOString();
     current.report = MorningReport.parse({
       schemaVersion: 1,
       runId,
@@ -224,7 +278,7 @@ export async function runDemo(options: DemoOptions): Promise<MorningReport | und
       start,
       end,
       elapsedMs: Date.parse(end) - Date.parse(start),
-      costMicros: 0,
+      costMicros: spentMicros(current.budget),
       interruptions: current.events.filter((e) => e.event === "resumed").length,
       totals: { cases: current.results.length, ready: 0 },
       cases: current.results,
