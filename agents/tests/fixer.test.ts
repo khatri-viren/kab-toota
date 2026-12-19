@@ -1,0 +1,345 @@
+import { createHash } from "node:crypto";
+import { describe, expect, it } from "vitest";
+import { PatchProposal } from "../../contracts/index.js";
+import { synthetic } from "../../contracts/fixtures/synthetic.js";
+import { MAX_PROMPT_BYTES } from "../src/integrations/tirion/index.js";
+import { FixerError, parseRepair, type RepairInput, repairPrompt } from "../src/fixer/index.js";
+
+const sourceText = "export function add(a, b) {\n  return a - b;\n}\n";
+const testText =
+  'import { expect, it } from "vitest";\nimport { add } from "../src/add.js";\n\nit("adds", () => {\n  expect(add(1, 1)).toBe(0);\n});\n';
+const fixedSource = "export function add(a, b) {\n  return a + b;\n}\n";
+const fixedTest = testText.replace("toBe(0)", "toBe(2)");
+const answer = (source = fixedSource, test = fixedTest) => JSON.stringify({ source, test });
+
+function input(over: Partial<RepairInput> = {}): RepairInput {
+  const base = synthetic("run-1").InvestigationResult;
+  return {
+    investigation: base,
+    attempt: 1,
+    feedback: null,
+    source: { path: "src/add.js", content: sourceText },
+    test: { path: "tests/add.test.js", content: testText },
+    ...over,
+  };
+}
+const withInvestigation = (patch: Record<string, unknown>) =>
+  input({ investigation: { ...input().investigation, ...patch } as never });
+const rejects = (fn: () => unknown, message = /^invalid (fixer input|repair response): /) => {
+  expect(fn).toThrow(FixerError);
+  expect(fn).toThrow(message);
+};
+
+/** Minimal unified-diff applier: checks hunk headers, context and counts the way git apply does. */
+function apply(original: string, diff: string): string {
+  const old = original.slice(0, -1).split("\n");
+  const rows = diff.slice(0, -1).split("\n");
+  const out: string[] = [];
+  let at = 0;
+  for (let i = 3; i < rows.length; ) {
+    const m = /^@@ -(\d+),(\d+) \+(\d+),(\d+) @@$/.exec(rows[i++]) as RegExpExecArray;
+    const [oldStart, oldCount, newStart, newCount] = m.slice(1).map(Number);
+    out.push(...old.slice(at, oldStart - 1));
+    at = oldStart - 1;
+    expect(out.length + 1).toBe(newStart);
+    let seenOld = 0;
+    let seenNew = 0;
+    while (i < rows.length && !rows[i].startsWith("@@")) {
+      const [kind, line] = [rows[i][0], rows[i].slice(1)];
+      if (kind !== "+") {
+        expect(old[at++]).toBe(line);
+        seenOld++;
+      }
+      if (kind !== "-") {
+        out.push(line);
+        seenNew++;
+      }
+      i++;
+    }
+    expect([seenOld, seenNew]).toEqual([oldCount, newCount]);
+  }
+  out.push(...old.slice(at));
+  return `${out.join("\n")}\n`;
+}
+
+describe("repairPrompt", () => {
+  it("asks read-only for strict JSON with the boundary and both files", () => {
+    const prompt = repairPrompt(input());
+    expect(prompt.startsWith("Task:")).toBe(true);
+    expect(prompt).toContain("read-only");
+    expect(prompt).toContain("strict JSON only");
+    expect(prompt).toContain("3".repeat(40));
+    expect(prompt).toContain("src/add.js");
+    expect(prompt).toContain("expected 2, received 0");
+    expect(prompt).not.toContain('"verifierFeedback": "');
+  });
+  it("includes actionable feedback on the second attempt and withholds unsafe observations", () => {
+    expect(
+      repairPrompt(input({ attempt: 2, feedback: " suite failed after the change " })),
+    ).toContain("suite failed after the change");
+    const long = withInvestigation({
+      probes: input().investigation.probes.map((p) =>
+        p.result === "bad" && p.commit === "3".repeat(40) ? { ...p, reason: "x".repeat(300) } : p,
+      ),
+    });
+    const prompt = repairPrompt(long);
+    expect(prompt).toContain("(withheld)");
+    expect(prompt).not.toContain("xxxxx");
+  });
+  it("keeps worst-case maximum inputs under the Tirion prompt limit", () => {
+    const worst = `${'"\\'.repeat(5)}${'"'.repeat(2)}\n`.repeat(2000).slice(0, 24 * 1024 - 1);
+    const content = `${worst.slice(0, -1)}\n`;
+    const prompt = repairPrompt(
+      input({
+        source: { path: "src/a.js", content },
+        test: { path: "tests/a.test.js", content },
+      }),
+    );
+    expect(Buffer.byteLength(prompt)).toBeLessThanOrEqual(MAX_PROMPT_BYTES);
+  });
+});
+
+describe("parseRepair", () => {
+  it("builds a valid proposal and separate git-style diffs keyed by ref", () => {
+    const { proposal, artifacts } = parseRepair(input(), answer());
+    expect(PatchProposal.parse(proposal)).toEqual(proposal);
+    if (proposal.status !== "proposed") throw new Error("expected proposed");
+    expect(proposal.base).toBe("3".repeat(40));
+    expect(proposal.attempt).toBe(1);
+    expect(Object.keys(artifacts).sort()).toEqual(
+      [proposal.implementation.ref, proposal.test.ref].sort(),
+    );
+    expect(proposal.test.ref).not.toBe(proposal.implementation.ref);
+    for (const part of [proposal.test, proposal.implementation]) {
+      expect(createHash("sha256").update(artifacts[part.ref]).digest("hex")).toBe(part.sha256);
+    }
+    const impl = artifacts[proposal.implementation.ref];
+    const test = artifacts[proposal.test.ref];
+    expect(impl).toBe(
+      [
+        "diff --git a/src/add.js b/src/add.js",
+        "--- a/src/add.js",
+        "+++ b/src/add.js",
+        "@@ -1,3 +1,3 @@",
+        " export function add(a, b) {",
+        "-  return a - b;",
+        "+  return a + b;",
+        " }",
+        "",
+      ].join("\n"),
+    );
+    expect(test).toContain("--- a/tests/add.test.js\n+++ b/tests/add.test.js\n");
+    expect(impl).not.toContain("tests/");
+    expect(apply(sourceText, impl)).toBe(fixedSource);
+    expect(apply(testText, test)).toBe(fixedTest);
+  });
+  it("is deterministic and content-unique per attempt", () => {
+    const a = parseRepair(input(), answer());
+    expect(parseRepair(input(), ` ${answer()}\n`)).toEqual(a);
+    const other = parseRepair(input(), answer(fixedSource.replace("+", "+ ")));
+    expect(other.proposal).not.toEqual(a.proposal);
+    const second = parseRepair(input({ attempt: 2, feedback: "suite still fails" }), answer());
+    expect(second.proposal.attempt).toBe(2);
+    expect(Object.keys(second.artifacts)).not.toEqual(Object.keys(a.artifacts));
+  });
+  it("round-trips multi-hunk, insert, delete and whole-file changes", () => {
+    const numbered = (from: number, to: number) =>
+      Array.from({ length: to - from + 1 }, (_, i) => `line ${from + i}\n`).join("");
+    const before = numbered(1, 40);
+    const cases = [
+      before.replace("line 3\n", "changed 3\n").replace("line 30\n", "changed 30\nextra\n"),
+      before.replace("line 1\n", "").replace("line 40\n", "line 40\nmore\n"),
+      numbered(100, 105),
+      `top\n${before}`,
+      before.replace("line 20\n", ""),
+    ];
+    for (const after of cases) {
+      const { proposal, artifacts } = parseRepair(
+        input({ source: { path: "src/lines.ts", content: before } }),
+        answer(after),
+      );
+      if (proposal.status !== "proposed") throw new Error("expected proposed");
+      expect(apply(before, artifacts[proposal.implementation.ref])).toBe(after);
+    }
+  });
+  it("rejects malformed, non-strict or oversized model output", () => {
+    const bad = [
+      "",
+      "   ",
+      "not json",
+      `\`\`\`json\n${answer()}\n\`\`\``,
+      `Here you go: ${answer()}`,
+      "[]",
+      "null",
+      '"text"',
+      JSON.stringify({ source: fixedSource }),
+      JSON.stringify({ source: fixedSource, test: fixedTest, path: "src/x.js" }),
+      JSON.stringify({ source: fixedSource, test: 5 }),
+      JSON.stringify({ source: fixedSource, test: "" }),
+      '{"source":"a","test":"b","__proto__":{}}',
+      " ".repeat(130 * 1024) + answer(),
+    ];
+    for (const text of bad) rejects(() => parseRepair(input(), text));
+    rejects(() => parseRepair(input(), undefined as never));
+  });
+  it("rejects unchanged files and unsafe replacement text", () => {
+    rejects(() => parseRepair(input(), answer(sourceText)));
+    rejects(() => parseRepair(input(), answer(fixedSource, testText)));
+    const secret = `const k = "${["sk", "abcdefghijklmnopqrstuvwx"].join("-")}";\n`;
+    const unsafe = [
+      "return 1;",
+      `${fixedSource}\r\n`,
+      `${fixedSource}\0`,
+      `${fixedSource}\u202e`,
+      `${fixedSource.slice(0, -1)}\ud800\n`,
+      `${fixedSource}${secret}`,
+      `${fixedSource}// /Users/someone/work\n`,
+      `${fixedSource}${"x".repeat(25 * 1024)}\n`,
+      `${fixedSource}${"\n".repeat(2100)}`,
+    ];
+    for (const source of unsafe) {
+      rejects(() => parseRepair(input(), JSON.stringify({ source, test: fixedTest })));
+    }
+    rejects(() =>
+      parseRepair(input(), JSON.stringify({ source: fixedSource, test: `${fixedTest}${secret}` })),
+    );
+  });
+  it("never echoes input, model output or secrets in errors", () => {
+    const secret = ["gh", "p_", "a".repeat(30)].join("");
+    const attempts: Array<() => unknown> = [
+      () => parseRepair(input(), `{"source": "${secret}", broken`),
+      () =>
+        parseRepair(
+          input(),
+          JSON.stringify({ source: `${fixedSource}// ${secret}\n`, test: fixedTest }),
+        ),
+      () => parseRepair(input({ attempt: 2, feedback: `fix it ${secret}` }), answer()),
+      () => repairPrompt(input({ source: { path: `src/${secret}/../x.js`, content: sourceText } })),
+      () =>
+        repairPrompt(
+          input({ test: { path: "tests/add.test.js", content: `${testText}${secret}\n` } }),
+        ),
+    ];
+    for (const run of attempts) {
+      try {
+        run();
+        throw new Error("expected failure");
+      } catch (error) {
+        expect(error).toBeInstanceOf(FixerError);
+        expect((error as Error).message).not.toContain(secret);
+        expect((error as Error).message).not.toContain("broken");
+        expect((error as Error).message.length).toBeLessThan(80);
+      }
+    }
+  });
+});
+
+describe("trusted input validation", () => {
+  const files = (source: string, test: string) =>
+    input({
+      source: { path: source, content: sourceText },
+      test: { path: test, content: testText },
+    });
+  it("accepts simple js/ts paths", () => {
+    expect(() =>
+      repairPrompt(files("src/lib/add-two.ts", "tests/lib/add_two.test.ts")),
+    ).not.toThrow();
+  });
+  it("rejects wrong directories, traversal, symlink-ish and odd paths", () => {
+    const sources = [
+      "tests/add.js",
+      "add.js",
+      "src/add.json",
+      "src/add.mjs",
+      "src/../add.js",
+      "../src/add.js",
+      "/src/add.js",
+      "src//add.js",
+      "src/.hidden.js",
+      "src/a b.js",
+      "src/add.js/",
+      "src/a/b/c/d/add.js",
+      "src/node_modules/x.js",
+      "src\\add.js",
+      `src/${"a".repeat(130)}.js`,
+      "",
+    ];
+    for (const path of sources) rejects(() => repairPrompt(files(path, "tests/add.test.js")));
+    for (const path of [
+      "src/add.test.js",
+      "tests/../src/a.js",
+      "test/add.test.js",
+      "tests/.git.js",
+    ]) {
+      rejects(() => repairPrompt(files("src/add.js", path)));
+    }
+    rejects(() => repairPrompt(files("src/add.js", "src/add.js")));
+  });
+  it("rejects extra, missing and non-string file fields", () => {
+    const base = input();
+    rejects(() => repairPrompt({ ...base, source: { ...base.source, mode: "100755" } } as never));
+    rejects(() => repairPrompt({ ...base, test: { path: "tests/a.js" } } as never));
+    rejects(() => repairPrompt({ ...base, source: null } as never));
+    rejects(() => repairPrompt({ ...base, test: { path: "tests/a.js", content: 5 } } as never));
+    rejects(() => repairPrompt(null as never));
+  });
+  it("rejects empty, oversized, binary, CRLF and unterminated content", () => {
+    const content = (text: string) => input({ source: { path: "src/add.js", content: text } });
+    for (const text of [
+      "",
+      "\n",
+      "x",
+      "a\r\nb\n",
+      "a\0b\n",
+      "a\u0001\n",
+      "\ufeffa\n",
+      "a\ud800\n",
+      `${"x".repeat(25 * 1024)}\n`,
+    ]) {
+      if (text === "\n") expect(() => repairPrompt(content(text))).not.toThrow();
+      else rejects(() => repairPrompt(content(text)));
+    }
+  });
+  it("requires an actionable second-attempt feedback and none on the first", () => {
+    rejects(() => repairPrompt(input({ feedback: "suite failed" })));
+    for (const feedback of [null, "", "  ", "fail", "x".repeat(600), "bad \u0007 feedback text"]) {
+      rejects(() => repairPrompt(input({ attempt: 2, feedback })));
+    }
+    for (const attempt of [0, 3, 1.5, "1"]) {
+      rejects(() => repairPrompt(input({ attempt } as never)));
+    }
+    expect(() => repairPrompt(input({ attempt: 2, feedback: "suite failed" }))).not.toThrow();
+  });
+  it("requires a confirmed, distinct and consistent boundary", () => {
+    const base = input().investigation;
+    const [good, bad, culprit] = ["1", "3", "2"].map((c) => c.repeat(40));
+    const probe = (commit: string, result: "good" | "bad" | "skip") => ({
+      commit,
+      result,
+      reason: "r",
+    });
+    const bad_ = [
+      { verdict: "ambiguous" },
+      { verdict: "flaky" },
+      { culprit: null },
+      { parent: null },
+      { parent: culprit },
+      { candidates: [] },
+      { candidates: [culprit, good] },
+      { candidates: [good] },
+      { good: bad },
+      { probes: [] },
+      { probes: base.probes.filter((p) => p.commit !== good) },
+      { probes: [...base.probes, probe(culprit, "good")] },
+      { probes: base.probes.map((p) => (p.commit === culprit ? { ...p, result: "skip" } : p)) },
+      { probes: base.probes.map((p) => (p.commit === bad ? { ...p, result: "good" } : p)) },
+      { schemaVersion: 2 },
+      { extra: true },
+    ];
+    for (const patch of bad_) rejects(() => repairPrompt(withInvestigation(patch)));
+    rejects(() => repairPrompt({ ...input(), investigation: null } as never));
+    expect(() =>
+      repairPrompt(withInvestigation({ probes: [...base.probes, probe(culprit, "bad")] })),
+    ).not.toThrow();
+  });
+});

@@ -82,6 +82,55 @@ it("passes feedback for a second proposal, then stops", async () => {
   expect(fix).toHaveBeenCalledTimes(2);
   expect(fix.mock.calls[1][2]).toBe("suite failed");
 });
+it("freezes reserve inputs and completes an already selected reserve after the target passes", async () => {
+  const now = Date.now();
+  const clock = vi.spyOn(Date, "now").mockReturnValue(now);
+  try {
+    config.reserve = [
+      synthetic(runId, "reserve").RegressionCase,
+      synthetic(runId, "unused").RegressionCase,
+    ];
+    config.targetMs = 60_000;
+    const probe = vi.spyOn(config.workers, "bisector");
+    probe
+      .mockResolvedValueOnce(synthetic(runId).InvestigationResult)
+      .mockRejectedValueOnce(new Error("crash"));
+    await expect(runDemo(config)).rejects.toThrow("crash");
+    clock.mockReturnValue(now + 120_000);
+    await expect(runDemo({ ...config, resume: true, reserve: [] })).rejects.toThrow(/fingerprint/);
+    const result = await runDemo({ ...config, resume: true });
+    expect(result?.cases.map((c) => c.caseId)).toEqual(["synthetic-add", "reserve"]);
+    expect(
+      events().filter((e) => e.stage === "investigator" && e.event === "completed"),
+    ).toHaveLength(2);
+  } finally {
+    clock.mockRestore();
+  }
+});
+
+it("does not generate a second patch without feedback", async () => {
+  const fix = vi.spyOn(config.workers, "fixer");
+  config.workers.verifier = async () => ({
+    ...synthetic(runId).VerificationResult,
+    decision: "needs_work",
+    feedback: null,
+  });
+  const result = await runDemo(config);
+  expect(result?.cases[0].decision).toBe("needs_work");
+  expect(fix).toHaveBeenCalledTimes(1);
+});
+
+it("honors the original Fixer deadline across a restart", async () => {
+  await runDemo({ ...config, stopAfter: "bisector" });
+  const clock = vi.spyOn(Date, "now").mockReturnValue(Date.now() + 91 * 60_000);
+  try {
+    const report = await runDemo({ ...config, resume: true });
+    expect(report?.cases[0].risks).toContain("cancelled_or_expired");
+  } finally {
+    clock.mockRestore();
+  }
+});
+
 it("recovers the unfinished operation after a worker throws", async () => {
   const probe = vi.spyOn(config.workers, "bisector");
   vi.spyOn(config.workers, "fixer").mockRejectedValueOnce(new Error("interrupted"));

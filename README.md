@@ -1,12 +1,12 @@
 # Kab Toota? — When did this break?
 
-Kab Toota is being built to identify which commit introduced a regression in a permitted repository. It will compare known-good and known-bad revisions, show its evidence and uncertainty, and leave patch and review decisions to people. The investigation engine runs on real repositories in isolated containers. The Fixer, Verifier, reports and dashboard are not connected to it yet, so this is not a completed system.
+Kab Toota is being built to identify which commit introduced a regression in a permitted repository. The investigation engine runs on real repositories in isolated containers, but it is not yet connected to the Omega workflow, which still uses synthetic workers. This is not a completed system: it does not yet produce qualifying evidence or provide a dashboard.
 
-## Current offline foundation
+## Synthetic offline demo
 
-The deterministic synthetic demo runs its stages through the project-local Omega package and makes no model calls. Its results are synthetic examples only: they are not real investigation results, qualifying evidence, or proof of the planned workflow. Local demo state is written below `agents/state/demo/` and is ignored by Git.
+The demo orchestrates fixture workers through the project-local Omega package. Its worker results, events and reports are synthetic; the Fixer fixture exercises parsing and budget bookkeeping without starting a subprocess. Nothing in this demo inspects or executes a target repository. Run IDs identify checkpoints: use a fresh ID for each run. Checkpoint fingerprint v3 covers the execution SHA, queued cases, target duration, driver limits and verification mode. Start a fresh run rather than resuming a v2 checkpoint.
 
-Prerequisites: Node.js 22.18 or later and npm 11.6.0 (see `package.json`). From this directory, install and check the project:
+Prerequisites: Node.js 22.18 or later and npm 11.6.0 (see `package.json`). From this directory:
 
 ```sh
 npm ci
@@ -15,22 +15,29 @@ npm run coverage
 npm run omega -- --version
 ```
 
-The Omega command uses the project-local installation; do not install or rely on a global Omega CLI. Build before running the CLI:
+`npm run check` builds the CLI. To run a single offline case, use `npm start -- demo example`. To pause and resume the queued example at the bisector stage, pass `--queue` on both commands:
 
 ```sh
-npm run build
-npm start -- demo example
-npm start -- resume example
+npm start -- demo offline-queue-v2 --queue --stop-after bisector
+npm start -- resume offline-queue-v2 --queue
 ```
 
-To demonstrate stopping and resuming at a stage boundary:
+State and event exports are written under `agents/state/demo/<run-id>/`; `/agents/state/` is Git-ignored private local runtime state. Treat it as synthetic, local data, not evidence to share or commit. Use a new run ID instead of reusing IDs from earlier demos.
 
-```sh
-npm start -- demo pause1 --stop-after bisector
-npm start -- resume pause1
+After completion, read `agents/state/demo/<run-id>/reports/<run-id>.md` or its `.json` counterpart. The Verifier checks actual Fixer diff structure and hashes but the executor supplies **simulated** test outcomes. No synthetic case can reach `ready_for_review`. The Scribe includes skipped and failed cases. Resuming a completed run regenerates the reports from the journal without another model call.
+
+## Opt-in live sample
+
+Choose **one** profile. Check `tirion auth status chatgpt` or `tirion auth status claude-plan` on the runner and confirm the account's usage limits first. Use a new run ID and a positive reservation in microdollars.
+
+```text
+npm start -- preflight <run-id> --chatgpt <reservationMicros>
+npm start -- preflight <run-id> --claude-plan <reservationMicros>
 ```
 
-The Tirion read-only subprocess adapter is tested with fake processes. It is not connected to the offline demo and has not been tested against a live Tirion process. There is not yet a web dashboard or SonarQube analysis.
+`--chatgpt` pins GPT-6 Luna; `--claude-plan` pins Claude Sonnet 5.5. The preflight uses account quota for one synthetic prompt, denies tools and never falls back to another model. The reservation is local bookkeeping, **not** a provider billing cap. A successful proposal is still `unverified`, with `costMicros: null` until billing can be reconciled. The two diffs stay in the private journal under `agents/state/preflight/<run-id>/`. No target code is executed.
+
+A live ChatGPT OAuth check produced separate test and implementation diffs for the synthetic addition example. The Claude route has only been mock-tested. Neither is qualifying evidence.
 
 ## Investigate a case
 
@@ -63,26 +70,32 @@ node dist/agents/src/evaluation/main.js freeze <runId> predictions.json
 node dist/agents/src/evaluation/main.js score predictions.json <answerKey>
 ```
 
-## Owners and next steps
+## Actual work remaining
+
+- Connect the investigation engine to the Omega workflow in place of the synthetic Investigator and Bisector.
+- Connect the [verification and reporting backend](BACKEND.md) to the isolated executor and trusted target scanner, then exercise interruption and recovery on an authorized case. The web experience remains separate.
+- Confirm the event gate with organizers and recheck the [product scan](https://sonarcloud.io/dashboard?id=khatri-viren_kab-toota&branch=main) on the final submission SHA. See [reviewed PR scans](BACKEND.md#product-ci-setup) for how to run Sonar from `main`. A passing product scan is not a live target scan or a qualifying overnight run.
+
+See the [runtime handoff](RUNTIME.md) for integration gates and the [team plan](PLAN.md) for milestones. Keep synthetic output clearly distinguished from real evidence.
+
+## Development
+
+`contracts/index.ts` is the shared source of truth for six validated contracts: `RegressionCase`, `InvestigationResult`, `PatchProposal`, `VerificationResult`, `RunEvent`, and `MorningReport`. `npm run check` runs typechecking, linting, tests, and the build; `npm test` runs the test suite. `npm run coverage` generates LCOV and a text coverage summary. Omega uses the project-local installation; do not install or rely on a global Omega CLI.
+
+These tests never need Docker or a network. `KAB_DOCKER=1 npx vitest run docker --no-file-parallelism` also tests isolation and recovery in real containers.
+
+## Owners
 
 - **Viren — Runtime & Intelligence:** Omega orchestration, CLI, durable state and recovery, and the Tirion Fixer integration.
 - **Aditya — Investigation Engine:** Investigator, Bisector, Git history/replay, isolated execution, repros and evidence.
 - **Prashant — Verification & Experience:** Verifier, Scribe, reporting, CI/SonarQube and the Next.js experience.
 
-Next, connect the investigation engine to the live Omega workflow, then implement verification/reporting and the web experience. Validate the complete flow on an authorized real case, test interruption/recovery, and only then establish real SonarQube results and any qualifying run. Keep synthetic output clearly distinguished from real evidence throughout.
-
-## Contracts and tests
-
-`contracts/index.ts` is the shared source of truth for six validated contracts: `RegressionCase`, `InvestigationResult`, `PatchProposal`, `VerificationResult`, `RunEvent`, and `MorningReport`. Run `npm test` for the test suite; `npm run check` also runs typechecking, linting, tests, and the build. `npm run coverage` generates LCOV and a text coverage summary.
-
-These tests never need Docker or a network. `KAB_DOCKER=1 npx vitest run docker --no-file-parallelism` also tests isolation and recovery in real containers.
-
 ## Privacy
 
-Do not commit credentials, private checkpoints, raw target output, or unreviewed evidence. Keep secrets in local environment/configuration only; `.env` files other than `.env.example`, `agents/state/`, run logs, and report output are ignored. Use only repositories you are authorized to inspect, and review and sanitize any artifacts before sharing them.
+Do not commit credentials, private checkpoints, raw target output, or unreviewed evidence. Keep secrets in local environment/configuration only; `.env` files other than `.env.example`, `agents/state/`, run logs, and report output are ignored. Use only repositories you are authorized to inspect, and review and sanitize any artifacts before sharing them. Keep this repository private until explicitly authorized to publish.
 
 ## License
 
 [Apache License 2.0](LICENSE)
 
-The project is built with Tirion. Omega runs the deterministic offline workflow; no live Tirion invocation or model is part of that demo. See the [team plan](PLAN.md) for milestones and submission requirements.
+The project is built with Tirion. [PLAN.md](PLAN.md) records milestones and submission requirements.

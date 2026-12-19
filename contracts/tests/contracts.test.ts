@@ -13,6 +13,19 @@ describe("v1 handoffs", () => {
       expect(schema.toJSONSchema()).toHaveProperty("$schema");
     });
   }
+  it("allows older outcomes but not unfiltered evidence or invalid check results", () => {
+    const report = fixtures.MorningReport;
+    const entry = report.cases[0];
+    const accepts = (evidence: unknown) =>
+      contracts.MorningReport.safeParse({ ...report, cases: [{ ...entry, evidence }] }).success;
+    expect(accepts(undefined)).toBe(true);
+    expect(accepts({ ...entry.evidence, probes: fixtures.InvestigationResult.probes })).toBe(false);
+    expect(accepts({ ...entry.evidence, stdout: "private" })).toBe(false);
+    expect(
+      contracts.VerificationResult.safeParse({ ...fixtures.VerificationResult, baseline: "ok" })
+        .success,
+    ).toBe(false);
+  });
   it("rejects shell strings, unsafe identifiers and missing evidence", () => {
     expect(
       contracts.RegressionCase.safeParse({ ...fixtures.RegressionCase, repro: "npm test" }).success,

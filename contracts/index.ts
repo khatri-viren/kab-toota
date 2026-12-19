@@ -66,6 +66,7 @@ export const VerificationResult = z.strictObject({
   ...identity,
   attempt,
   decision,
+  baseline: check.optional(),
   before: check,
   after: check,
   repro: check,
@@ -102,6 +103,37 @@ export const RunEvent = z.strictObject({
 });
 export type RunEvent = z.infer<typeof RunEvent>;
 
+// Public projections never copy worker output, commands, repository URLs or model text.
+const caseEvidence = z.strictObject({
+  ...endpoints,
+  culprit: sha.nullable(),
+  parent: sha.nullable(),
+  candidates: z.array(sha),
+  probes: z.array(
+    probe.omit({ reason: true }).extend({
+      skipReason: z
+        .enum([
+          "build_failed",
+          "timeout",
+          "missing_dependency",
+          "unrelated_failure",
+          "unclassified",
+        ])
+        .optional(),
+    }),
+  ),
+  investigationMs: count.nullable(),
+  patch: z.strictObject({ attempt, test: artifact, implementation: artifact }).nullable(),
+  checks: VerificationResult.pick({
+    baseline: true,
+    before: true,
+    after: true,
+    repro: true,
+    suite: true,
+  }).nullable(),
+  scan: VerificationResult.shape.scan,
+});
+
 export const MorningReport = z.strictObject({
   ...version,
   runId: id,
@@ -121,6 +153,7 @@ export const MorningReport = z.strictObject({
       evidenceRefs: refs,
       risks: z.array(text),
       nextAction: text,
+      evidence: caseEvidence.optional(),
     }),
   ),
 });
