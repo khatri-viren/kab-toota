@@ -45,6 +45,8 @@ export interface Executor {
   execute: ExecuteJob;
   /** Digest of everything that must match for two results to be comparable. */
   environment(manifest: RegressionCase): Promise<string>;
+  /** Deletes the saved build output of a commit, if any. Evidence is kept. */
+  discard(manifest: RegressionCase, commit: string): Promise<void>;
   readonly evidence: EvidenceStore;
 }
 
