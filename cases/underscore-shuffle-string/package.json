@@ -1,0 +1,5 @@
+{
+  "name": "case-suite-dependencies",
+  "private": true,
+  "dependencies": { "qunit-cli": "0.2.0" }
+}

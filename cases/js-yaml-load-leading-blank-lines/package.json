@@ -1,0 +1,5 @@
+{
+  "name": "case-suite-dependencies",
+  "private": true,
+  "dependencies": { "argparse": "1.0.10", "esprima": "2.2.0", "mocha": "2.5.3" }
+}
