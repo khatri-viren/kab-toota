@@ -1,0 +1,61 @@
+# Regression cases
+
+Each case is a real, publicly documented bug in an open source JavaScript project. `<caseId>.json` is the manifest. `<caseId>/` is mounted read-only at `/case` and holds the external repro and the pinned test dependencies.
+
+The answer key is kept privately, outside this directory and outside Git. Do not add introducing commits, fixes, upstream issue links or hints about them here, in repro comments or in commit messages.
+
+## Prepare
+
+Clone a full bare mirror of each case's `repository` (no `--depth`):
+
+```sh
+git clone --bare <repository> agents/state/mirrors/<caseId>.git
+```
+
+Mirrors contain later upstream history, including fixes. Never expose one to an agent; supply only the isolated history ending at `bad`.
+
+After `npm run build`, download the locked suite dependencies once. This is the only step that runs with network access:
+
+```sh
+node dist/agents/src/investigator/main.js prefetch <caseId> --run <runId>
+```
+
+## Cases
+
+Interval size is the number of first-parent commits in `good..bad`.
+
+| Case | Symptom | Repository | License | Interval |
+|---|---|---|---|---|
+| `js-yaml-load-leading-blank-lines` | `load()` drops blank lines at the start of a literal block scalar | nodeca/js-yaml | MIT | 25 |
+| `mustache-indented-partial-lambda` | A function section in an indented partial receives the wrong text | janl/mustache.js | MIT | 19 |
+| `underscore-shuffle-string` | `_.shuffle()` returns a string unchanged | jashkenas/underscore | MIT | 203 |
+
+Measured on Dec 19, 2026 with Docker Desktop on an 8 GB Mac. Times cover investigation only, not repair, suites or analysis. Use them with `projectTiming` in `agents/src/evaluation/timing.ts` to size a queue.
+
+| Case | Sandboxed repro runs | Investigation time |
+|---|---|---|
+| `js-yaml-load-leading-blank-lines` | 13 | 19.1 s |
+| `mustache-indented-partial-lambda` | 12 | 15.5 s |
+| `underscore-shuffle-string` | 16 | 19.4 s |
+
+Why each is admissible:
+
+- **All three:** the project itself treated the behaviour as a bug. Both endpoints are release commits, and `good` is on the first-parent line of `bad`. The repro needs no packages.
+- **`js-yaml-load-leading-blank-lines`:** the YAML specification makes these lines part of the value.
+- **`mustache-indented-partial-lambda`:** indenting a partial's tag must not change which text its function sections receive.
+- **`underscore-shuffle-string`:** the documented result is a shuffled array. The interval is longer than the usual 15-60 commits. The repro shuffles 26 characters five times, so a chance match is negligible.
+
+The `suite` commands call each project's test runner directly and leave out lint. Underscore's also preloads `node-global.cjs`, which restores a global that current Node no longer has. Suites pass at `bad`; older commits can have unrelated failures on Node 24, so do not use the suite to judge them.
+
+## Admission checklist
+
+- [ ] Permissive license, public repository, small full clone.
+- [ ] Documented as a bug, not an intentional change.
+- [ ] Full SHAs; `good` is on the first-parent line of `bad`, with at least 8 commits between.
+- [ ] Runs offline from source on the pinned runtime.
+- [ ] The repro exits 0 on correct behaviour, and exits 1 with the signature only for this symptom. Every other failure has a different message.
+- [ ] Two passes at `good` and two matching failures at `bad`, in clean containers.
+- [ ] The label comes from project history, not from our engine or `git bisect`, and is proved by running the repro at that commit and its first parent.
+- [ ] The behaviour changes exactly once across the interval.
+- [ ] The suite passes at `bad`.
+- [ ] Case ID, comments and commit messages describe the symptom only.

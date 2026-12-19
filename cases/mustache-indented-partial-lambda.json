@@ -1,0 +1,26 @@
+{
+  "schemaVersion": 1,
+  "caseId": "mustache-indented-partial-lambda",
+  "repository": "https://github.com/janl/mustache.js.git",
+  "good": "17510f07d12ed3fb09866fec8226cf34cff90339",
+  "bad": "6c3608bfb9fa74684cd9e22f5bb4c097f87484ef",
+  "runtime": "node@24.8.0",
+  "build": [
+    "node",
+    "--check",
+    "mustache.js"
+  ],
+  "repro": [
+    "node",
+    "/case/repro.mjs"
+  ],
+  "suite": [
+    "node",
+    "node_modules/mocha/bin/_mocha",
+    "--reporter",
+    "spec",
+    "test/*-test.js"
+  ],
+  "failureSignature": "REPRO_PARTIAL_SECTION_WRONG_TEXT",
+  "timeoutMs": 60000
+}

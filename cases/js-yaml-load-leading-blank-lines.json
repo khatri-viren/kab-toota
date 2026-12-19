@@ -1,0 +1,25 @@
+{
+  "schemaVersion": 1,
+  "caseId": "js-yaml-load-leading-blank-lines",
+  "repository": "https://github.com/nodeca/js-yaml.git",
+  "good": "8a73181030e075b208c8f4065a4888a786365ae2",
+  "bad": "c50f9936bd1e99d64a54d30400e377f4fda401c5",
+  "runtime": "node@24.8.0",
+  "build": [
+    "node",
+    "--check",
+    "lib/js-yaml/loader.js"
+  ],
+  "repro": [
+    "node",
+    "/case/repro.mjs"
+  ],
+  "suite": [
+    "node",
+    "node_modules/mocha/bin/_mocha",
+    "-R",
+    "spec"
+  ],
+  "failureSignature": "REPRO_LEADING_BLANK_LINES_DROPPED",
+  "timeoutMs": 60000
+}

@@ -1,6 +1,6 @@
 # Kab Toota? — When did this break?
 
-Kab Toota is being built to identify which commit introduced a regression in a permitted repository. The current code is a synthetic runtime foundation, not a completed investigation system. It does not yet analyze a real target repository, execute target tests, produce qualifying evidence, or provide a dashboard.
+Kab Toota is being built to identify which commit introduced a regression in a permitted repository. The investigation engine runs on real repositories in isolated containers, but it is not yet connected to the Omega workflow, which still uses synthetic workers. This is not a completed system: it does not yet produce qualifying evidence or provide a dashboard.
 
 ## Synthetic offline demo
 
@@ -39,9 +39,40 @@ npm start -- preflight <run-id> --claude-plan <reservationMicros>
 
 A live ChatGPT OAuth check produced separate test and implementation diffs for the synthetic addition example. The Claude route has only been mock-tested. Neither is qualifying evidence.
 
+## Investigate a case
+
+This runs the Investigator and Bisector on one case from [`cases/`](cases/README.md), without Omega or a model. It needs Docker on a local socket and the pinned image. Target code runs only in containers: non-root, read-only root, no network, no host files except the case's own repro, and bounded CPU, memory, processes, disk and time.
+
+```sh
+docker pull node:24.8.0-alpine
+npm run build
+node dist/agents/src/investigator/main.js run <caseId> --run <runId>
+```
+
+The repository is read from a full bare clone at `agents/state/mirrors/<caseId>.git`, or from `--repo <path>`. If a case has locked dependencies, run the same command with `prefetch` instead of `run` first; it is the only step with network access.
+
+Running the command again with the same run ID resumes after an interruption, including `kill -9`. Completed probes are not repeated. The result goes to stdout and `agents/state/results/<runId>/`:
+
+| Verdict | Meaning |
+|---|---|
+| `identified` | The commit failed and its parent passed, each twice, with no sign of the failure coming and going. |
+| `ambiguous` | Only a set of candidates is supported: commits could not be tested, the failure is not continuous, or time ran out. |
+| `flaky` | Repeating the same test gave a different result. |
+| `invalid` | The endpoints, failure signature or history do not match the case. |
+| `untestable` | An endpoint does not build, times out or cannot run in the sandbox. |
+
+Only a failure with the expected signature counts as bad. Other failures, broken builds and timeouts are skips. Bisecting follows the first-parent line, so a culprit can be a merge commit.
+
+Scoring is blind. Freeze the results first; only then can the answer key be opened:
+
+```sh
+node dist/agents/src/evaluation/main.js freeze <runId> predictions.json
+node dist/agents/src/evaluation/main.js score predictions.json <answerKey>
+```
+
 ## Actual work remaining
 
-- Connect real investigation stages to authorized, isolated target execution and evidence capture.
+- Connect the investigation engine to the Omega workflow in place of the synthetic Investigator and Bisector.
 - Connect the [verification and reporting backend](BACKEND.md) to the isolated executor and trusted target scanner, then exercise interruption and recovery on an authorized case. The web experience remains separate.
 - Confirm the event gate with organizers and recheck the [product scan](https://sonarcloud.io/dashboard?id=khatri-viren_kab-toota&branch=main) on the final submission SHA. See [reviewed PR scans](BACKEND.md#product-ci-setup) for how to run Sonar from `main`. A passing product scan is not a live target scan or a qualifying overnight run.
 
@@ -50,6 +81,8 @@ See the [runtime handoff](RUNTIME.md) for integration gates and the [team plan](
 ## Development
 
 `contracts/index.ts` is the shared source of truth for six validated contracts: `RegressionCase`, `InvestigationResult`, `PatchProposal`, `VerificationResult`, `RunEvent`, and `MorningReport`. `npm run check` runs typechecking, linting, tests, and the build; `npm test` runs the test suite. `npm run coverage` generates LCOV and a text coverage summary. Omega uses the project-local installation; do not install or rely on a global Omega CLI.
+
+These tests never need Docker or a network. `KAB_DOCKER=1 npx vitest run docker --no-file-parallelism` also tests isolation and recovery in real containers.
 
 ## Owners
 
