@@ -20,6 +20,19 @@ const DEFAULT_KILL_GRACE_MS = 10_000;
 
 export const sampleModels = { "claude-plan": "claude-sonnet-5-5", chatgpt: "gpt-6-luna" } as const;
 export type SampleProfile = keyof typeof sampleModels;
+/** Models a run may pin explicitly, per subscription profile. Anything else is refused. */
+export const liveModels: Readonly<Record<SampleProfile, readonly string[]>> = {
+  "claude-plan": ["claude-opus-5", "claude-opus-5-5", "claude-sonnet-5-5"],
+  chatgpt: ["gpt-6-luna"],
+};
+export function isLiveModel(profile: unknown, model: unknown): boolean {
+  return (
+    typeof profile === "string" &&
+    Object.hasOwn(liveModels, profile) &&
+    typeof model === "string" &&
+    liveModels[profile as SampleProfile].includes(model)
+  );
+}
 
 export interface TirionRequest {
   /** Absolute path of an isolated, trusted workspace (a clean copy of the bad tree). */
@@ -31,6 +44,8 @@ export interface TirionRequest {
   readonly signal?: AbortSignal;
   /** Pin the subscription profile for the opt-in sample; never silently use the default model. */
   readonly profile?: SampleProfile;
+  /** Explicit model from `liveModels[profile]`; requires `profile`. Defaults to `sampleModels`. */
+  readonly model?: string;
 }
 
 export interface TirionOptions {
@@ -146,10 +161,12 @@ export function buildTirionArgs(
   prompt: string,
   timeoutSeconds: number,
   profile?: TirionRequest["profile"],
+  model?: string,
 ): string[] {
+  if (model !== undefined && !isLiveModel(profile, model)) throw new Error("unsupported model");
   return [
     ...(profile
-      ? ["--build-provider-profile", profile, "--build-base-model", sampleModels[profile]]
+      ? ["--build-provider-profile", profile, "--build-base-model", model ?? sampleModels[profile]]
       : []),
     "--deny-tool",
     "*",
@@ -189,6 +206,7 @@ function validateRequest(req: TirionRequest): string | null {
     (typeof req.profile !== "string" || !Object.hasOwn(sampleModels, req.profile))
   )
     return "unsupported profile";
+  if (req.model !== undefined && !isLiveModel(req.profile, req.model)) return "unsupported model";
   if (Buffer.byteLength(req.prompt) > MAX_PROMPT_BYTES) return "prompt is too large";
   if (
     !Number.isInteger(req.timeoutSeconds) ||
@@ -296,7 +314,7 @@ export async function runTirion(
     try {
       child = spawnFn(
         options.command ?? "tirion",
-        buildTirionArgs(cwd, req.prompt, req.timeoutSeconds, req.profile),
+        buildTirionArgs(cwd, req.prompt, req.timeoutSeconds, req.profile, req.model),
         {
           cwd,
           env: buildTirionEnv(options.env ?? process.env, options.extraEnvKeys),

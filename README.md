@@ -1,6 +1,6 @@
 # Kab Toota? — When did this break?
 
-Kab Toota is being built to identify which commit introduced a regression in a permitted repository. The investigation engine runs on real repositories in isolated containers, but it is not yet connected to the Omega workflow, which still uses synthetic workers. This is not a completed system: it does not yet produce qualifying evidence or provide a dashboard.
+Kab Toota is being built to identify which commit introduced a regression in a permitted repository. The investigation engine runs on real repositories in isolated containers, and `npm start -- run` connects it, the Fixer and the Verifier to the Omega workflow; that path has not yet completed on a real case. The demo below still uses synthetic workers. This is not a completed system: it does not yet produce qualifying evidence or provide a dashboard.
 
 ## Synthetic offline demo
 
@@ -62,6 +62,19 @@ Running the command again with the same run ID resumes after an interruption, in
 | `untestable` | An endpoint does not build, times out or cannot run in the sandbox. |
 
 Only a failure with the expected signature counts as bad. Other failures, broken builds and timeouts are skips. Bisecting follows the first-parent line, so a culprit can be a merge commit.
+
+### Run the whole pipeline on a case
+
+`run` takes cases through the Investigator, Bisector, Fixer, Verifier and Scribe with Omega. It needs the mirrors, prefetched dependencies and Docker as above, and Tirion on the runner. The Fixer only sends a case's two files from `cases/<caseId>/repair.json` to the model when you pass `--approve-source <caseId>`; otherwise the case reports `source_not_approved` (or `no_repair_config`). The model must be one of `claude-opus-5`, `claude-opus-5-5`, `claude-sonnet-5-5` (`--profile claude-plan`) or `gpt-6-luna` (`--profile chatgpt`); there is no fallback.
+
+```sh
+npm run build
+npm start -- run <runId> --case <caseId> [--case <caseId> ...] --profile claude-plan \
+  --model claude-opus-5 --budget <micros> [--approve-source <caseId> ...] [--stop-after <stage>]
+npm start -- resume <runId> <the same flags>
+```
+
+A `resume` with `--case` resumes a live run; without it, it resumes a demo. Resuming needs the same cases, profile, model and budget. State is private under `agents/state/live/<runId>/` and the reports go to `agents/state/live/<runId>/reports/<runId>.{json,md}`. Each model call reserves half of `--budget`. Subscription usage is never known, so that reservation stays open and blocks any further model call in the run: in practice one Fixer attempt per run. No target scanner is connected, so a repaired case is at best `unverified`.
 
 Scoring is blind. Freeze the results first; only then can the answer key be opened:
 

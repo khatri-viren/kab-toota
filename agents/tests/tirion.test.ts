@@ -140,6 +140,43 @@ describe("runTirion", () => {
     expect(args[args.indexOf("--deny-tool") + 1]).toBe("*");
   });
 
+  it("pins an explicitly chosen model only from the profile's allowlist", async () => {
+    const h = harness((child) => child.finish(0, ok("p")));
+    for (const [profile, model] of [
+      ["claude-plan", "claude-opus-5"],
+      ["claude-plan", "claude-opus-5-5"],
+      ["claude-plan", "claude-sonnet-5-5"],
+      ["chatgpt", "gpt-6-luna"],
+    ] as const) {
+      const args = buildTirionArgs("/w", "p", 5, profile, model);
+      expect(args.slice(0, 4)).toEqual([
+        "--build-provider-profile",
+        profile,
+        "--build-base-model",
+        model,
+      ]);
+      expect(args.filter((a) => a === "--build-base-model")).toHaveLength(1);
+    }
+    for (const [profile, model] of [
+      ["chatgpt", "claude-opus-5"],
+      ["claude-plan", "gpt-6-luna"],
+      ["claude-plan", "claude-opus-4"],
+      ["claude-plan", ""],
+      [undefined, "claude-opus-5"],
+    ] as const) {
+      expect(() => buildTirionArgs("/w", "p", 5, profile, model)).toThrow(/model/);
+      expect(
+        await runTirion(req({ profile, model } as never), { spawnFn: h.spawnFn }),
+      ).toMatchObject({ kind: "invalid_request", message: "unsupported model" });
+    }
+    expect(h.calls).toHaveLength(0);
+    await runTirion(req({ profile: "claude-plan", model: "claude-opus-5" }), {
+      spawnFn: h.spawnFn,
+    });
+    const args = h.calls[0].args;
+    expect(args[args.indexOf("--build-base-model") + 1]).toBe("claude-opus-5");
+  });
+
   it("keeps a hyphen-leading prompt as a prompt value", () => {
     const args = buildTirionArgs("/w", "--mode build", 5);
     expect(args.at(-1)).toBe("--prompt=--mode build");
