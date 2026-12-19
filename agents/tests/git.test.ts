@@ -129,11 +129,16 @@ async function investigate(session: BisectSession, judge: Judge) {
   }
 }
 
-/** What Git itself wrote in its log when it finished. */
+/**
+ * What Git itself wrote in its log when it finished. Git 2.39 writes `# first bad commit:`;
+ * newer versions quote the term, as in `# first 'bad' commit:`.
+ */
 function gitVerdict(log: string) {
-  const ids = (label: string) =>
-    [...log.matchAll(new RegExp(`^# ${label}: \\[([0-9a-f]+)\\]`, "gm"))].map((m) => m[1]);
-  return { found: ids("first bad commit"), possible: ids("possible first bad commit") };
+  const ids = (prefix: string) =>
+    [...log.matchAll(new RegExp(`^# ${prefix}first '?bad'? commit: \\[([0-9a-f]+)\\]`, "gm"))].map(
+      (m) => m[1],
+    );
+  return { found: ids(""), possible: ids("possible ") };
 }
 
 describe("openHistory rejections", () => {
