@@ -416,6 +416,38 @@ describe("archive", () => {
     expect(plain.includes("kept")).toBe(false);
   });
 
+  it("reads only regular committed files of commits in the history", async () => {
+    const source = repo([
+      {
+        name: "c0",
+        files: {
+          "src/a.js": "export const a = 1;\r\n",
+          "run.sh": { mode: "100755", data: "#!/bin/sh\n" },
+          link: { mode: "120000", data: "src/a.js" },
+        },
+      },
+      { name: "c1", files: { "src/a.js": "export const a = 2;\n" } },
+      { name: "c2" },
+    ]);
+    const history = await open(source, "c0", "c1");
+    expect(await history.readFile(history.good, "src/a.js", 100)).toBe("export const a = 1;\r\n");
+    expect(await history.readFile(history.bad, "src/a.js", 100)).toBe("export const a = 2;\n");
+    expect(await history.readFile(history.bad, "run.sh", 100)).toBe("#!/bin/sh\n");
+    await expectCode(history.readFile(source.ids.c2, "src/a.js", 100), "missing_commit");
+    for (const path of [
+      "link",
+      "src",
+      "missing.js",
+      "../a.js",
+      "src/../src/a.js",
+      "/src/a.js",
+      "src/",
+    ]) {
+      await expectCode(history.readFile(history.bad, path, 100), "git_failed");
+    }
+    await expectCode(history.readFile(history.bad, "src/a.js", 5), "git_failed");
+  });
+
   it("only archives commits in the history and cleans up after a failure", async () => {
     const source = linear(4);
     const history = await open(source, "c1", "c2");

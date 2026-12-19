@@ -33,6 +33,11 @@ export interface History {
   readonly commits: readonly string[];
   /** Writes the commit's complete tree as a tar file, ignoring export attributes. */
   archive(commit: string, destination: string): Promise<void>;
+  /**
+   * Committed text of one regular file. Symlinks, submodules, folders, unsafe paths and files over
+   * `maxBytes` are refused with `HistoryError("missing_commit" | "git_failed")`.
+   */
+  readFile(commit: string, path: string, maxBytes: number): Promise<string>;
   /** Starts a bisect, or replays a saved log. Any previous bisect state is discarded. */
   bisect(savedLog?: string): Promise<BisectSession>;
 }

@@ -178,6 +178,35 @@ function history(dir: string, commits: readonly string[], signal?: AbortSignal):
       }
     },
 
+    async readFile(commit, path, maxBytes) {
+      if (!commits.includes(commit)) {
+        throw new HistoryError("missing_commit", `Commit is not in this history: ${commit}`);
+      }
+      const segments = path.split("/");
+      if (
+        path.length === 0 ||
+        /[\\\0\n]/.test(path) ||
+        segments.some((segment) => segment === "" || segment === "." || segment === "..")
+      ) {
+        throw new HistoryError("git_failed", `Unsafe repository path: ${JSON.stringify(path)}`);
+      }
+      const listing = (await run(["ls-tree", "-z", commit, "--", path])).stdout;
+      const entries = listing.split("\0").filter(Boolean);
+      const match = /^(\d{6}) (\w+) ([0-9a-f]{40,64})\t([^\0]*)$/.exec(entries[0] ?? "");
+      if (entries.length !== 1 || !match || match[4] !== path) {
+        throw new HistoryError("git_failed", `${path} is not a file in ${commit}`);
+      }
+      const [, mode, type, object] = match as unknown as [string, string, string, string];
+      if (type !== "blob" || (mode !== "100644" && mode !== "100755")) {
+        throw new HistoryError("git_failed", `${path} is not a regular file in ${commit}`);
+      }
+      const size = Number((await run(["cat-file", "-s", object])).stdout.trim());
+      if (!(size <= maxBytes)) {
+        throw new HistoryError("git_failed", `${path} is larger than ${maxBytes} bytes`);
+      }
+      return (await run(["cat-file", "blob", object])).stdout;
+    },
+
     bisect(savedLog) {
       session += 1;
       const id = session;

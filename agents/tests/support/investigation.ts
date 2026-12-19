@@ -152,6 +152,9 @@ export function memoryHistory(commits: readonly string[]): History {
     bad: commits[commits.length - 1],
     commits,
     archive: async () => {},
+    readFile: async () => {
+      throw new Error("memoryHistory has no files");
+    },
     bisect: async (savedLog) => {
       const decisions: Decision[] = savedLog ? JSON.parse(savedLog) : [];
       const at = (commit: string) => commits.indexOf(commit);
