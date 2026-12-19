@@ -1,11 +1,21 @@
 import { createHash, randomBytes } from "node:crypto";
 import { constants, createReadStream } from "node:fs";
 import { chmod, lstat, mkdir, open, readdir, rename, rm, stat } from "node:fs/promises";
-import { dirname, join } from "node:path";
+import { dirname, join, resolve, sep } from "node:path";
 import { SandboxError } from "./types.js";
 
 export function sha256(data: string | Buffer): string {
   return createHash("sha256").update(data).digest("hex");
+}
+
+/** Resolves `segments` against `base`, refusing any result outside `base`. */
+export function within(base: string, ...segments: string[]): string {
+  const root = resolve(base);
+  const path = resolve(root, ...segments);
+  if (path !== root && !path.startsWith(`${root}${sep}`)) {
+    throw new Error(`${path} is outside ${root}`);
+  }
+  return path;
 }
 
 export async function exists(path: string): Promise<boolean> {

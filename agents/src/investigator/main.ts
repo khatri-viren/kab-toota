@@ -1,16 +1,17 @@
 // Runs one case on its own, without Omega. Running the same command again resumes it.
 
 import { mkdir, writeFile } from "node:fs/promises";
-import { join, resolve } from "node:path";
+import { join } from "node:path";
 import { parseArgs } from "node:util";
 import { id } from "../../../contracts/index.js";
 import { caseFilesDir, loadCase } from "../evaluation/cases.js";
 import { createDockerExecutor, type DockerExecutorOptions } from "../execution/executor.js";
+import { within } from "../execution/files.js";
 import { createEngine } from "./engine.js";
 
 const USAGE =
   "Usage: node dist/agents/src/investigator/main.js run|prefetch <caseId> --run <runId> " +
-  "[--repo <path>] [--cases <dir>] [--state <dir>]";
+  "[--repo <path>] [--cases <dir>] [--state <dir>] (--cases and --state inside the working directory)";
 /** PLAN.md §11. Applies to each invocation; the overnight runtime keeps its own deadline. */
 const CASE_BUDGET_MS = 90 * 60 * 1000;
 
@@ -31,8 +32,8 @@ function parse() {
     caseId: id.parse(caseId),
     runId: id.parse(values.run),
     repo: values.repo,
-    casesDir: resolve(values.cases),
-    stateDir: resolve(values.state),
+    casesDir: within(process.cwd(), values.cases),
+    stateDir: within(process.cwd(), values.state),
   };
 }
 
@@ -74,9 +75,9 @@ async function main(): Promise<void> {
   const investigation = await engine.investigate(manifest);
   const text = `${JSON.stringify(investigation, null, 2)}\n`;
   // Rebuilt from the saved ledger by every run, so an interrupted write repairs itself.
-  const results = join(stateDir, "results", runId);
+  const results = within(stateDir, "results", runId);
   await mkdir(results, { recursive: true, mode: 0o700 });
-  await writeFile(join(results, `${caseId}.json`), text, { mode: 0o600 });
+  await writeFile(within(results, `${caseId}.json`), text, { mode: 0o600 });
   process.stdout.write(text);
 }
 

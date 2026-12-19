@@ -2,17 +2,20 @@
 
 import { execFileSync } from "node:child_process";
 import { readdirSync, readFileSync } from "node:fs";
-import { join } from "node:path";
+
 import { parseArgs } from "node:util";
 import { z } from "zod";
 import { InvestigationResult, id } from "../../../contracts/index.js";
+import { within } from "../execution/files.js";
+import { gitExecutable } from "../git/command.js";
 import { freezePredictions, readFrozen } from "./freeze.js";
 import { loadLabels } from "./labels.js";
 import { score } from "./score.js";
 
 const USAGE = `Usage:
   node dist/agents/src/evaluation/main.js freeze <runId> <file> [--state <dir>] [--demo <caseId>]...
-  node dist/agents/src/evaluation/main.js score <file> <answerKey>`;
+  node dist/agents/src/evaluation/main.js score <file> <answerKey>
+--state must be inside the working directory.`;
 
 const { positionals, values } = parseArgs({
   allowPositionals: true,
@@ -28,16 +31,18 @@ if (!first || !second || extra.length > 0 || (action !== "freeze" && action !== 
   process.exitCode = 2;
 } else if (action === "freeze") {
   const runId = id.parse(first);
-  const dir = join(values.state, "results", runId);
+  const dir = within(process.cwd(), values.state, "results", runId);
   const saved = z.strictObject({ reason: z.string(), result: InvestigationResult });
   const predictions = readdirSync(dir)
     .sort()
     .map((name) => {
-      const { result } = saved.parse(JSON.parse(readFileSync(join(dir, name), "utf8")));
+      const { result } = saved.parse(JSON.parse(readFileSync(within(dir, name), "utf8")));
       // Investigation makes no model calls and attempts no repair.
       return { ...result, repair: null, costMicros: 0, demo: values.demo.includes(result.caseId) };
     });
-  const executionSha = execFileSync("git", ["rev-parse", "HEAD"], { encoding: "utf8" }).trim();
+  const executionSha = execFileSync(gitExecutable(), ["rev-parse", "HEAD"], {
+    encoding: "utf8",
+  }).trim();
   console.log(freezePredictions(second, { runId, executionSha, predictions }));
 } else {
   const frozen = readFrozen(first);

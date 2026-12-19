@@ -2,12 +2,12 @@
 import { execFileSync, spawn } from "node:child_process";
 import { mkdirSync, mkdtempSync, readdirSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { join, resolve } from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import type { Investigation } from "../src/bisector/index.js";
 import { createRepository } from "./support/repository.js";
 
-const MAIN = "dist/agents/src/investigator/main.js";
+const MAIN = resolve("dist/agents/src/investigator/main.js");
 const SIGNATURE = "wrong total";
 let root: string;
 
@@ -61,10 +61,10 @@ function createCase(caseId: string, sources: string[]) {
 /** Runs the command; kills it outright when a progress line satisfies `killAt`. */
 function run(caseId: string, state: string, killAt?: (line: string, testing: number) => boolean) {
   const args = [MAIN, "run", caseId, "--run", "docker", "--repo", join(root, caseId)];
-  const child = spawn(process.execPath, [
-    ...args,
-    ...["--cases", join(root, "cases"), "--state", join(root, state)],
-  ]);
+  // The command only accepts state and case folders inside its working directory.
+  const child = spawn(process.execPath, [...args, "--cases", "cases", "--state", state], {
+    cwd: root,
+  });
   let stdout = "";
   let stderr = "";
   let testing = 0;

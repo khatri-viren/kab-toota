@@ -1,7 +1,20 @@
 import { execFile } from "node:child_process";
+import { existsSync } from "node:fs";
 import { HistoryError } from "./types.js";
 
 const MAX_OUTPUT_BYTES = 64 * 1024 * 1024;
+
+// Run Git from a fixed system location, never whatever `PATH` happens to find first.
+const GIT_LOCATIONS = ["/usr/bin/git", "/usr/local/bin/git", "/opt/homebrew/bin/git"];
+let executable: string | undefined;
+
+export function gitExecutable(): string {
+  executable ??= GIT_LOCATIONS.find((path) => existsSync(path));
+  if (executable === undefined) {
+    throw new HistoryError("git_failed", `Git not found in ${GIT_LOCATIONS.join(", ")}`);
+  }
+  return executable;
+}
 
 // Passed per command so that they outrank anything in the source repository's own config.
 const CONFIG = [
@@ -55,7 +68,7 @@ export function git(args: readonly string[], options: GitOptions): Promise<GitRe
   return new Promise((resolve, reject) => {
     signal?.throwIfAborted();
     const child = execFile(
-      "git",
+      gitExecutable(),
       [...CONFIG, ...args],
       { cwd, env: gitEnvironment(env), maxBuffer: MAX_OUTPUT_BYTES, encoding: "utf8" },
       (error, stdout, stderr) => {
