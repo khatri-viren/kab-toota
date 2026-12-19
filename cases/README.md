@@ -30,6 +30,14 @@ Interval size is the number of first-parent commits in `good..bad`.
 | `mustache-indented-partial-lambda` | A function section in an indented partial receives the wrong text | janl/mustache.js | MIT | 19 |
 | `underscore-shuffle-string` | `_.shuffle()` returns a string unchanged | jashkenas/underscore | MIT | 203 |
 
+Measured on Dec 19, 2026 with Docker Desktop on an 8 GB Mac. Times cover investigation only, not repair, suites or analysis. Use them with `projectTiming` in `agents/src/evaluation/timing.ts` to size a queue.
+
+| Case | Sandboxed repro runs | Investigation time |
+|---|---|---|
+| `js-yaml-load-leading-blank-lines` | 13 | 19.1 s |
+| `mustache-indented-partial-lambda` | 12 | 15.5 s |
+| `underscore-shuffle-string` | 16 | 19.4 s |
+
 Why each is admissible:
 
 - **All three:** the project itself treated the behaviour as a bug. Both endpoints are release commits, and `good` is on the first-parent line of `bad`. The repro needs no packages.
