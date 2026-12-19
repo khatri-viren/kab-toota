@@ -43,7 +43,7 @@ A live ChatGPT OAuth check produced separate test and implementation diffs for t
 
 - Connect real investigation stages to authorized, isolated target execution and evidence capture.
 - Connect the [verification and reporting backend](BACKEND.md) to the isolated executor and trusted target scanner, then exercise interruption and recovery on an authorized case. The web experience remains separate.
-- Configure the protected product scan in GitHub and confirm the event quality gate on `main`. Neither a live target scan nor a passing product gate has been established by the offline checks. There is no qualifying run.
+- Confirm the event gate with organizers and recheck the [product scan](https://sonarcloud.io/dashboard?id=khatri-viren_kab-toota&branch=main) on the final submission SHA. See [reviewed PR scans](BACKEND.md#product-ci-setup) for how to run Sonar from `main`. A passing product scan is not a live target scan or a qualifying overnight run.
 
 See the [runtime handoff](RUNTIME.md) for integration gates and the [team plan](PLAN.md) for milestones. Keep synthetic output clearly distinguished from real evidence.
 
