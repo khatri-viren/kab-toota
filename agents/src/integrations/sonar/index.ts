@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import { setTimeout as sleep } from "node:timers/promises";
 import { z } from "zod";
 import { id, VerificationResult } from "../../../../contracts/index.js";
@@ -10,6 +11,132 @@ export type Target = z.infer<typeof target>;
 // Supplied by the trusted scanner, never inferred from the latest project analysis.
 export const receipt = target.extend({ taskId: id });
 export type Receipt = z.infer<typeof receipt>;
+
+export interface SubmissionContext {
+  signal: AbortSignal;
+  deadlineMs: number;
+}
+
+/** Raised by a trusted adapter only when it is certain nothing reached the scanner. */
+export class SubmissionDenied extends Error {
+  constructor() {
+    super("Target submission denied");
+    this.name = "SubmissionDenied";
+  }
+}
+
+/** A receipt exists for this key but names other bytes. That is evidence of conflict, never of
+ * absence, so callers must not treat it as permission to submit. */
+export class ReceiptMismatch extends Error {
+  constructor() {
+    super("Receipt does not match the reviewed target");
+    this.name = "ReceiptMismatch";
+  }
+}
+
+/** Deterministic idempotency key for exactly one reviewed target: the same bytes always map to
+ * the same key, so a recovered run can ask the scanner what happened rather than submit again. */
+export function submissionKey(expected: Target): string {
+  const { project, base, candidate, patchDigest } = target.parse(expected);
+  return createHash("sha256")
+    .update(JSON.stringify(["kab-toota-target-v1", project, base, candidate, patchDigest]))
+    .digest("hex");
+}
+
+/** The only external boundary for submission. Implementations are trusted code that hold any
+ * credentials; nothing here accepts a token, URL, path or command from the caller. */
+export interface TargetScanner {
+  /** Read only. Return the receipt previously issued for this key, or null. Never submits. */
+  lookup: (expected: Target, key: string, context: SubmissionContext) => Promise<Receipt | null>;
+  /** Sends validated candidate bytes exactly once per key. Throw `SubmissionDenied` only when
+   * certain no side effect occurred; any other failure is treated as uncertain. */
+  submit: (expected: Target, key: string, context: SubmissionContext) => Promise<Receipt>;
+}
+
+export interface SubmissionConfig {
+  /** Non-product analysis projects the operator explicitly approved for target scans. */
+  approvedProjects: readonly string[];
+  /** Projects that analyse this repository itself; these must never receive target bytes. */
+  productProjects: readonly string[];
+}
+
+export interface TargetSubmission {
+  lookup: (expected: Target, context: SubmissionContext) => Promise<Receipt | null>;
+  submit: (expected: Target, key: string, context: SubmissionContext) => Promise<Receipt>;
+}
+
+const placeholder = /^(fixture|demo|sample|synthetic|example)(?![a-z])/i;
+
+function exact(expected: Target, saved: Receipt) {
+  return (
+    saved.project === expected.project &&
+    saved.base === expected.base &&
+    saved.candidate === expected.candidate &&
+    saved.patchDigest === expected.patchDigest
+  );
+}
+
+/**
+ * Binds a scanner adapter to an explicit approval list. It fails closed at construction when no
+ * real, non-product project is approved, and per call when the target is outside the approval,
+ * is not a distinct candidate, or a returned receipt differs from the exact reviewed target.
+ */
+export function createTargetSubmission(
+  config: SubmissionConfig,
+  scanner: TargetScanner,
+): TargetSubmission {
+  const project = target.shape.project;
+  const approved = new Set(
+    z
+      .array(project)
+      .max(32)
+      .parse([...config.approvedProjects]),
+  );
+  const product = new Set(
+    z
+      .array(project)
+      .min(1)
+      .max(32)
+      .parse([...config.productProjects]),
+  );
+  if (
+    approved.size === 0 ||
+    [...approved].some((name) => product.has(name) || placeholder.test(name)) ||
+    typeof scanner?.lookup !== "function" ||
+    typeof scanner.submit !== "function"
+  )
+    throw new Error("No approved target submission configuration");
+  function bind(raw: Target) {
+    const expected = target.parse(raw);
+    if (
+      expected.base === expected.candidate ||
+      !approved.has(expected.project) ||
+      product.has(expected.project)
+    )
+      throw new SubmissionDenied();
+    return expected;
+  }
+  return {
+    async lookup(raw, context) {
+      // Outside the approval, or a conflicting receipt, throws: only a genuine null may lead to submit.
+      const expected = bind(raw);
+      const saved = await scanner.lookup(expected, submissionKey(expected), context);
+      if (saved === null) return null;
+      const checked = receipt.parse(saved);
+      if (!exact(expected, checked)) throw new ReceiptMismatch();
+      return checked;
+    },
+    async submit(raw, key, context) {
+      const expected = bind(raw);
+      if (key !== submissionKey(expected)) throw new SubmissionDenied();
+      context.signal.throwIfAborted();
+      if (Date.now() >= context.deadlineMs) throw new SubmissionDenied();
+      const checked = receipt.parse(await scanner.submit(expected, key, context));
+      if (!exact(expected, checked)) throw new ReceiptMismatch();
+      return checked;
+    },
+  };
+}
 
 const taskResponse = z.object({
   task: z.object({

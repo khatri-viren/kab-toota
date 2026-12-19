@@ -21,6 +21,28 @@ const actions = {
   unverified: "Obtain missing test or target analysis evidence before review.",
   not_attempted: "Resolve investigation or generation blockers before retrying.",
 };
+const diagnosisOnlyAction =
+  "Diagnosis only: the regression boundary is identified, but no repair or verification was completed, so there is no reviewable patch. Generate a repair and run verification next.";
+
+function safeSkipReason(
+  reason: string,
+): "build_failed" | "timeout" | "missing_dependency" | "unrelated_failure" | "unclassified" {
+  // These anchored forms are emitted by the ledger. Ignore detail values and trial suffixes.
+  const ledgerReason = reason.replace(/ \(run [1-9][0-9]*\)$/, "");
+  // Workers that already emit a safe code keep it.
+  if (/^(?:build_failed|timeout|missing_dependency|unrelated_failure)$/.test(ledgerReason))
+    return ledgerReason as "build_failed" | "timeout" | "missing_dependency" | "unrelated_failure";
+  if (/^Build failed \(.+\)$/.test(ledgerReason)) return "build_failed";
+  if (/^(?:build|repro) timed out$/.test(ledgerReason)) return "timeout";
+  if (/^Repro could not start \(exit 12[5-7]\)$/.test(ledgerReason)) return "missing_dependency";
+  if (
+    /^Repro failed \(exit [1-9][0-9]*\) without the expected signature(?:; output was truncated)?$/.test(
+      ledgerReason,
+    )
+  )
+    return "unrelated_failure";
+  return "unclassified";
+}
 // Only known controller codes may cross the boundary. Never propagate arbitrary failure prose.
 const reasonCode =
   /^(?:invalid_repair_input|cancelled_or_expired|usage_unresolved|invalid_proposal|budget_(?:overrun|overflow|run_limit|provider_limit|case_limit|invalid_limits|invalid_amount|invalid_state|invalid_call)|tirion_(?:transient|timeout|aborted|invalid_request|spawn_error|nonzero_exit|output_too_large|invalid_output))$/;
@@ -58,6 +80,8 @@ export function describeCase(
     throw new Error("Unrelated analysis");
   }
   const decision = verification?.decision ?? "not_attempted";
+  const diagnosisOnly =
+    !synthetic && investigation?.verdict === "identified" && !proposal && !verification;
   if (
     decision === "ready_for_review" &&
     (synthetic ||
@@ -97,7 +121,11 @@ export function describeCase(
     verdict: investigation?.verdict ?? "invalid",
     decision,
     risks,
-    nextAction: synthetic ? "Run a real investigation before review." : actions[decision],
+    nextAction: synthetic
+      ? "Run a real investigation before review."
+      : diagnosisOnly
+        ? diagnosisOnlyAction
+        : actions[decision],
     evidenceRefs: [
       ...new Set([...(investigation?.evidenceRefs ?? []), ...(verification?.evidenceRefs ?? [])]),
     ],
@@ -110,15 +138,7 @@ export function describeCase(
       probes:
         investigation?.probes.map(({ commit, result, reason }) => {
           if (result !== "skip") return { commit, result };
-          const skipReason = [
-            "build_failed",
-            "timeout",
-            "missing_dependency",
-            "unrelated_failure",
-          ].includes(reason)
-            ? reason
-            : "unclassified";
-          return { commit, result, skipReason };
+          return { commit, result, skipReason: safeSkipReason(reason) };
         }) ?? [],
       investigationMs: investigation?.durationMs ?? null,
       patch: proposal && {

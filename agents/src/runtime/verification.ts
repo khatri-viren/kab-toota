@@ -8,6 +8,8 @@ import {
   type Receipt,
   receipt,
   type ScanResult,
+  SubmissionDenied,
+  submissionKey,
   type Target,
   target,
 } from "../integrations/sonar/index.js";
@@ -29,6 +31,13 @@ export const verificationProgress = z.strictObject({
     attempt: z.int().min(1).max(2),
   }),
   checks: z.partialRecord(z.enum(["baseline", "red", "green", "repro", "suite"]), outcomeSchema),
+  /** Written and checkpointed BEFORE any submission side effect; its presence forbids a second one. */
+  intent: z
+    .strictObject({
+      key: z.string().regex(/^[a-f0-9]{64}$/),
+      state: z.enum(["submitting", "denied", "submitted"]),
+    })
+    .optional(),
   pending: z.strictObject({ receipt, deadlineMs: z.int().positive() }).optional(),
 });
 type Progress = z.infer<typeof verificationProgress>;
@@ -41,7 +50,9 @@ export interface VerificationContext extends CallContext {
 }
 
 /** Trusted adapters only. No command strings or scanner credentials enter the journal.
- * `lookup` is read-only: a missing or uncertain submission is never resubmitted here. */
+ * `lookup` is read-only. `submit` is optional opt-in: it runs at most once per target, only after
+ * every test check passed and an intent was durably saved; an uncertain submission is reconciled
+ * through `lookup` and never replayed. Without `submit` a missing receipt is simply missing. */
 export interface VerificationServices {
   id: string;
   plan: (
@@ -59,6 +70,7 @@ export interface VerificationServices {
     context: CallContext,
   ) => Promise<StepOutcome>;
   lookup: (expected: Target, context: CallContext) => Promise<Receipt | null>;
+  submit?: (expected: Target, key: string, context: CallContext) => Promise<Receipt>;
   poll: (expected: Target, saved: Receipt, context: CallContext) => Promise<ScanResult | null>;
 }
 
@@ -123,17 +135,86 @@ export async function verifyWithProgress(
         return outcome;
       },
       async gate(request, limits): Promise<GateOutcome> {
+        /** Opt-in side effect. Intent is checkpointed first; an existing intent is never replayed. */
+        async function submitOnce(
+          expected: Target,
+          context: CallContext,
+        ): Promise<"ready" | "missing" | "error" | "stale" | "timeout"> {
+          const { submit } = services;
+          const passed = (step: "green" | "repro" | "suite") =>
+            progress.checks[step]?.status === "passed";
+          if (
+            !submit ||
+            progress.intent ||
+            progress.checks.red?.status !== "failed" ||
+            !passed("green") ||
+            !passed("repro") ||
+            !passed("suite") ||
+            expected.project !== binding.project ||
+            expected.candidate !== binding.candidate ||
+            expected.base !== proposal.base ||
+            expected.patchDigest !== digest ||
+            expected.candidate === expected.base
+          )
+            return "missing";
+          // Time spent in lookup counts: an expired budget never starts a side effect.
+          if (context.signal.aborted || Date.now() >= context.deadlineMs) return "timeout";
+          const key = submissionKey(expected);
+          progress.intent = { key, state: "submitting" };
+          save();
+          let saved: Receipt;
+          try {
+            saved = receipt.parse(await submit(expected, key, context));
+          } catch (error) {
+            if (context.signal.aborted) throw error;
+            const denied = error instanceof SubmissionDenied;
+            if (denied) {
+              progress.intent = { key, state: "denied" };
+              save();
+              return "error";
+            }
+            // Uncertain: the scanner may have accepted it. Reconcile by lookup only, never resubmit.
+            let found: Receipt | null;
+            try {
+              found = await services.lookup(expected, context);
+            } catch {
+              return "missing";
+            }
+            context.signal.throwIfAborted();
+            if (!found) return "missing";
+            saved = receipt.parse(found);
+          }
+          if (
+            saved.base !== expected.base ||
+            saved.candidate !== expected.candidate ||
+            saved.project !== expected.project ||
+            saved.patchDigest !== expected.patchDigest
+          )
+            return "stale";
+          progress.intent = { key, state: "submitted" };
+          progress.pending = {
+            receipt: saved,
+            deadlineMs: Math.min(limits.deadlineMs, Date.now() + 600_000),
+          };
+          save();
+          return "ready";
+        }
         const expected = target.parse({ ...request, candidate: binding.candidate });
         if (!progress.pending) {
           const saved = await services.lookup(expected, limits);
           limits.signal.throwIfAborted();
-          if (!saved) return { status: "missing" };
-          progress.pending = {
-            receipt: receipt.parse(saved),
-            deadlineMs: Math.min(limits.deadlineMs, Date.now() + 600_000),
-          };
-          save();
+          if (saved) {
+            progress.pending = {
+              receipt: receipt.parse(saved),
+              deadlineMs: Math.min(limits.deadlineMs, Date.now() + 600_000),
+            };
+            save();
+          } else {
+            const submitted = await submitOnce(expected, limits);
+            if (submitted !== "ready") return { status: submitted };
+          }
         }
+        if (!progress.pending) return { status: "missing" };
         const { receipt: saved, deadlineMs } = progress.pending;
         if (deadlineMs <= Date.now()) return { status: "timeout" };
         if (

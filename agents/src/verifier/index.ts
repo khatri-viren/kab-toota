@@ -11,6 +11,7 @@
  */
 import { createHash } from "node:crypto";
 import { z } from "zod";
+import { approvedRepairPath } from "../fixer/paths.js";
 import {
   id,
   InvestigationResult,
@@ -126,8 +127,6 @@ export const FEEDBACK = {
 const MAX_DIFF_BYTES = 128 * 1024;
 const MAX_DIFF_ROWS = 6000;
 const MAX_REFS = 64;
-const DIR = /^[A-Za-z0-9_-]+$/;
-const FILE = /^[A-Za-z0-9_-]+(?:\.[A-Za-z0-9_-]+)*\.(?:js|ts)$/;
 const HUNK = /^@@ -(0|[1-9]\d{0,6}),(\d{1,5}) \+(0|[1-9]\d{0,6}),(\d{1,5}) @@$/;
 const SHA = /^[a-f0-9]{40}$/;
 const DIGEST = /^[a-f0-9]{64}$/;
@@ -175,18 +174,6 @@ function unsafeChars(text: string): boolean {
     if ((code >= 0x202a && code <= 0x202e) || (code >= 0x2066 && code <= 0x2069)) return true;
   }
   return false;
-}
-
-/** Same path rules as the Fixer: `dir/` plus at most two plain subdirectories and a .js/.ts file. */
-function approvedPath(path: unknown, dir: "src" | "tests"): path is string {
-  if (typeof path !== "string" || path.length > 120 || !path.startsWith(`${dir}/`)) return false;
-  const segments = path.split("/");
-  const name = segments.pop() as string;
-  return (
-    FILE.test(name) &&
-    segments.length <= 3 &&
-    segments.slice(1).every((s) => DIR.test(s) && s !== "node_modules")
-  );
 }
 
 /**
@@ -249,7 +236,11 @@ function prepare(input: VerifyInput, proposal: ProposedPatch): Prepared | undefi
   const { project, approved, artifacts } = input;
   if (typeof project !== "string" || project.trim() !== project) return undefined;
   if (project.length === 0 || project.length > 512) return undefined;
-  if (!approved || !approvedPath(approved.source, "src") || !approvedPath(approved.test, "tests")) {
+  if (
+    !approved ||
+    !approvedRepairPath(approved.source, "src", data.caseId) ||
+    !approvedRepairPath(approved.test, "tests", data.caseId)
+  ) {
     return undefined;
   }
   if (!artifacts || typeof artifacts !== "object") return undefined;

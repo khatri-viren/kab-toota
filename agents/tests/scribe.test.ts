@@ -32,8 +32,25 @@ it("reports incomplete and ambiguous cases without inventing evidence", () => {
   });
 });
 
-it("publishes only recognized skip categories, not raw failure text", () => {
-  const probes = ["timeout", "private error trace"].map((reason) => ({
+it("publishes safe categories for ledger skips without exporting reason prose", () => {
+  const cases = [
+    ["repro timed out", "timeout"],
+    ["build timed out (run 2)", "timeout"],
+    ["Build failed (exit 1)", "build_failed"],
+    ["Build failed (SIGKILL) (run 3)", "build_failed"],
+    ["Repro could not start (exit 126) (run 2)", "missing_dependency"],
+    ["Repro could not start (exit 127)", "missing_dependency"],
+    ["Repro failed (exit 2) without the expected signature (run 2)", "unrelated_failure"],
+    [
+      "Repro failed (exit 1) without the expected signature; output was truncated",
+      "unrelated_failure",
+    ],
+    ["Repro could not start (exit 2)", "unclassified"],
+    ["Repro was killed (SIGKILL)", "unclassified"],
+    ["Build failed (exit 1) with private detail", "unclassified"],
+    ["private error trace", "unclassified"],
+  ] as const;
+  const probes = cases.map(([reason]) => ({
     commit: item.good,
     result: "skip" as const,
     reason,
@@ -44,7 +61,24 @@ it("publishes only recognized skip categories, not raw failure text", () => {
     { investigation: { ...investigation, probes, verdict: "ambiguous", culprit: null } },
     false,
   );
-  expect(entry.evidence?.probes.map((p) => p.skipReason)).toEqual(["timeout", "unclassified"]);
+  expect(entry.evidence?.probes.map((p) => p.skipReason)).toEqual(cases.map(([, code]) => code));
+  expect(JSON.stringify(entry)).not.toContain("exit 1");
+  expect(JSON.stringify(entry)).not.toContain("private detail");
+  expect(JSON.stringify(entry)).not.toContain("private error trace");
+});
+
+it("gives identified real cases diagnosis-only guidance until repair and verification exist", () => {
+  const diagnosis = describeCase(runId, item, { investigation }, false);
+  expect(diagnosis.nextAction).toContain("Diagnosis only");
+  expect(diagnosis.nextAction).toContain("no reviewable patch");
+  expect(diagnosis.nextAction).toContain("Generate a repair and run verification next.");
+  expect(describeCase(runId, item, { investigation }, true).nextAction).toBe(
+    "Run a real investigation before review.",
+  );
+  if (patch.status !== "proposed") throw new Error("Expected fixture patch");
+  expect(describeCase(runId, item, { investigation, patch }, false).nextAction).toBe(
+    "Resolve investigation or generation blockers before retrying.",
+  );
 });
 
 it("withholds private reasons and feedback, retaining structured results", () => {
