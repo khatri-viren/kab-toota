@@ -446,9 +446,19 @@ test("evidence is content-addressed, private and checked on read", async () => {
   const dir = join(root, "evidence");
   const store = await createEvidenceStore(dir);
   const evidence: ExecutionEvidence = {
-    ...{ schemaVersion: 1, caseId: "case-1", commit, operation: "repro", command: ["node"] },
-    ...{ environment: "e".repeat(64), exitCode: 1, signal: null, timedOut: false },
-    ...{ cancelled: false, durationMs: 5, output: "boom", outputTruncated: false },
+    schemaVersion: 1,
+    caseId: "case-1",
+    commit,
+    operation: "repro",
+    command: ["node"],
+    environment: "e".repeat(64),
+    exitCode: 1,
+    signal: null,
+    timedOut: false,
+    cancelled: false,
+    durationMs: 5,
+    output: "boom",
+    outputTruncated: false,
   };
   const ref = await store.put(evidence);
   expect(await store.put(evidence)).toBe(ref);

@@ -27,8 +27,8 @@ const markers: [string, Outcome][] = [
 ];
 
 /** One commit per outcome. The tree itself carries the outcome, so archives are tested too. */
-function project(outcomes: Outcome[]) {
-  const dir = join(root, "repo");
+function project(outcomes: Outcome[], name = "repo") {
+  const dir = join(root, name);
   const commits = createRepository(
     dir,
     outcomes.map((outcome, i) => ({ "calc.js": `// ${i}\nMARK-${outcome}\n` })),
@@ -137,21 +137,19 @@ describe("engine", () => {
 
   it("rejects unusable histories without running anything", async () => {
     const { dir, commits, manifest } = project(outcomes(4, 2));
-    const { engine, fake } = engineFor(dir);
-    for (const change of [
+    const { engine: created, fake } = engineFor(dir);
+    const engine = await created;
+    const changes = [
       { good: commits[3], bad: commits[0] },
       { good: "f".repeat(40) },
       { good: manifest.bad },
-    ]) {
-      const item = {
-        ...manifest,
-        ...change,
-        caseId: `case-${Object.values(change)[0]?.slice(0, 8)}-${Object.keys(change).length}`,
-      };
-      const { result, reason } = await (await engine).investigate(item);
+    ];
+    for (const [index, change] of changes.entries()) {
+      const item = { ...manifest, ...change, caseId: `case-${index}` };
+      const { result, reason } = await engine.investigate(item);
       expect(result).toMatchObject({ verdict: "invalid", probes: [], candidates: [] });
       expect(reason).not.toBe("");
-      expect(await (await engine).investigator(item)).toBe(false);
+      expect(await engine.investigator(item)).toBe(false);
     }
     expect(fake.executions).toBe(0);
   });
@@ -176,15 +174,8 @@ describe("through the Omega workflow", () => {
   async function workflow(cases: { outcomes: Outcome[]; caseId: string }[]) {
     const repositories = new Map<string, string>();
     const queue: RegressionCase[] = cases.map(({ outcomes, caseId }) => {
-      const { dir, manifest } = project(outcomes);
-      const moved = join(root, caseId);
-      rmSync(moved, { recursive: true, force: true });
-      createRepository(
-        moved,
-        outcomes.map((outcome, i) => ({ "calc.js": `// ${i}\nMARK-${outcome}\n` })),
-      );
-      rmSync(dir, { recursive: true });
-      repositories.set(caseId, moved);
+      const { dir, manifest } = project(outcomes, caseId);
+      repositories.set(caseId, dir);
       return { ...manifest, caseId };
     });
     return { queue, repositories };

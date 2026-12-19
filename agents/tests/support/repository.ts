@@ -24,13 +24,13 @@ function git(cwd: string, ...args: string[]): string {
 export function createRepository(dir: string, versions: Record<string, string>[]): string[] {
   mkdirSync(dir, { recursive: true });
   git(dir, "init", "-q", "-b", "main");
-  return versions.map((files, index) => {
+  for (const [index, files] of versions.entries()) {
     for (const [name, contents] of Object.entries(files)) {
       mkdirSync(dirname(join(dir, name)), { recursive: true });
       writeFileSync(join(dir, name), contents);
     }
     git(dir, "add", "-A");
     git(dir, "commit", "-q", "--allow-empty", "-m", `change ${index}`);
-    return git(dir, "rev-parse", "HEAD");
-  });
+  }
+  return git(dir, "rev-list", "--reverse", "HEAD").split("\n");
 }

@@ -268,7 +268,11 @@ export async function createDockerExecutor(
         if (late) return late;
         const output = join(dir, "build.tar");
         const result = await docker.run({
-          ...{ image, runId, caseId: manifest.caseId, limits, signal },
+          image,
+          runId,
+          caseId: manifest.caseId,
+          limits,
+          signal,
           mount: snapshot ? { source: caseDir(snapshot), target: "/case" } : undefined,
           script: JOB_SCRIPT,
           args: [operation, `${blocks}`, ...command],
@@ -287,14 +291,23 @@ export async function createDockerExecutor(
       const result = overdue(context) ?? (await withTemporary(runId, run));
       const { exitCode, timedOut, cancelled, durationMs } = result;
       const outcome = {
-        ...{ exitCode, timedOut, cancelled, durationMs },
+        exitCode,
+        timedOut,
+        cancelled,
+        durationMs,
         // Docker reports a signal inside the container only as exit code 128+n.
         signal: durationMs > 0 && (timedOut || cancelled) ? "SIGKILL" : null,
       };
       const ref = await evidence.put({
-        ...{ schemaVersion: 1, caseId: manifest.caseId, commit, operation, command, environment },
+        schemaVersion: 1,
+        caseId: manifest.caseId,
+        commit,
+        operation,
+        command,
+        environment,
         ...outcome,
-        ...{ output: result.output, outputTruncated: result.outputTruncated },
+        output: result.output,
+        outputTruncated: result.outputTruncated,
       });
       return { ...outcome, evidenceRefs: [ref] };
     },

@@ -15,15 +15,7 @@ export const ENVIRONMENT = "e".repeat(64);
 export const sha = (n: number) => n.toString(16).padStart(40, "0");
 
 export type Outcome =
-  | "pass"
-  | "fail"
-  | "unrelated"
-  | "build"
-  | "timeout"
-  | "oom"
-  | "missing-command"
-  | "setup"
-  | "cancel";
+  "pass" | "fail" | "unrelated" | "build" | "timeout" | "missing-command" | "setup" | "cancel";
 
 /** `script` gets the commit and how many times it has been tested before (0 on the first run). */
 export class FakeExecutor implements Executor {
@@ -72,7 +64,6 @@ export class FakeExecutor implements Executor {
       unrelated: 1,
       build: 2,
       timeout: null,
-      oom: 137,
       "missing-command": 127,
       cancel: null,
     }[ended];

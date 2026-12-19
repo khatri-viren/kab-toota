@@ -1,4 +1,4 @@
-import { createHash, randomBytes } from "node:crypto";
+import { randomBytes } from "node:crypto";
 import {
   closeSync,
   fsyncSync,
@@ -15,8 +15,8 @@ import {
   RegressionCase,
   VerificationResult,
 } from "../../../contracts/index.js";
-
-const digest = z.string().regex(/^[a-f0-9]{64}$/);
+import { sha256 } from "../execution/files.js";
+import { digest } from "../execution/types.js";
 
 export const Prediction = z.strictObject({
   ...InvestigationResult.shape,
@@ -101,7 +101,7 @@ export function assertFrozen(value: FrozenPredictions): void {
 }
 
 function hash(payload: unknown): string {
-  return createHash("sha256").update(canonical(payload)).digest("hex");
+  return sha256(canonical(payload));
 }
 
 /** JSON with sorted keys, so key order and whitespace do not affect the digest. */

@@ -4,7 +4,6 @@ import { checkEndpoints } from "../src/investigator/index.js";
 import { classify, InvestigationStopped } from "../src/investigator/ledger.js";
 import {
   contextFor,
-  ENVIRONMENT,
   FakeExecutor,
   ledgerFor,
   MemoryJournal,
@@ -149,7 +148,6 @@ describe("Ledger", () => {
       executor.evidence.get = async (ref) => ({ ...(await get(ref)), ...change });
       await expect(ledgerFor(executor, manifest).observe(good, 1)).rejects.toThrow(/Evidence/);
     }
-    expect(ENVIRONMENT).not.toBe("f".repeat(64));
   });
 
   it("rejects damaged or duplicated saved state", async () => {

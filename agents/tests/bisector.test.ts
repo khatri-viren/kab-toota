@@ -27,7 +27,7 @@ function setup(commits: string[], outcome: (index: number, previous: number) => 
       history: memoryHistory(commits),
       ledger: ledgerFor(executor, manifest, journal, context),
     });
-  return { executor, journal, run, manifest };
+  return { executor, journal, run };
 }
 const brokenAt =
   (culprit: number, skipped: number[] = []) =>
