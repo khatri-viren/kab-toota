@@ -1,13 +1,14 @@
 // Real isolation checks. Run with KAB_DOCKER=1; KAB_NETWORK=1 also runs the download test.
 
 import { execFileSync, spawn } from "node:child_process";
-import { randomBytes } from "node:crypto";
+import { createHash, randomBytes } from "node:crypto";
 import { mkdirSync, mkdtempSync, readdirSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterAll, beforeAll, describe, expect, test } from "vitest";
 import type { JobContext, RegressionCase } from "../../contracts/index.js";
 import { createDockerExecutor, type DockerExecutor } from "../src/execution/executor.js";
+import { createStepRunner } from "../src/execution/steps.js";
 
 const MiB = 1024 * 1024;
 const runId = `test-${randomBytes(6).toString("hex")}`;
@@ -322,6 +323,65 @@ describe.skipIf(process.env.KAB_DOCKER !== "1")("Docker isolation", { timeout: 1
     console.info(`Container overhead per job, ms: ${times.join(", ")}`);
     expect(Math.min(...times)).toBeLessThan(10_000);
     expect(readdirSync(join(root, "state/tmp", runId))).toEqual([]);
+  });
+
+  test("patched steps: red fails, green passes, other paths are refused", async () => {
+    const sha256 = (text: string) => createHash("sha256").update(text).digest("hex");
+    const tree = tarOf({
+      "src/lib.js": "exports.add = (a, b) => a - b;\n",
+      "tests/lib.test.js": 'const { add } = require("../src/lib.js");\n',
+      "index.js": "// target\n",
+    });
+    const file = (path: string, hunk: string, lines: string[]) =>
+      [`diff --git a/${path} b/${path}`, `--- a/${path}`, `+++ b/${path}`, hunk, ...lines, ""].join(
+        "\n",
+      );
+    const testDiff = file("tests/lib.test.js", "@@ -1,1 +1,3 @@", [
+      ' const { add } = require("../src/lib.js");',
+      '+if (add(1, 2) !== 3) { console.log("  1 failing"); process.exit(1); }',
+      '+console.log("  1 passing");',
+    ]);
+    const fix = file("src/lib.js", "@@ -1,1 +1,1 @@", [
+      "-exports.add = (a, b) => a - b;",
+      "+exports.add = (a, b) => a + b;",
+    ]);
+    const elsewhere = file("index.js", "@@ -1,1 +1,1 @@", ["-// target", "+// changed"]);
+    const manifest = { ...base, caseId: "docker-steps" };
+    const step = (diffs: string[], build = ["true"]) => {
+      const run = createStepRunner({
+        executor,
+        runId,
+        source: async (_manifest, _commit, destination) => writeFileSync(destination, tree),
+        repair: () => ({
+          source: "src/lib.js",
+          test: "tests/lib.test.js",
+          testCommand: ["node", "{test}"],
+        }),
+      });
+      const request = {
+        step: (diffs.length < 2 ? "red" : "green") as "red" | "green",
+        operation: "test" as const,
+        ...{ base: commit, testPath: "tests/lib.test.js", diffs },
+        diffSha256: diffs.map(sha256),
+      };
+      const deadlineMs = Date.now() + 60_000;
+      const signal = new AbortController().signal;
+      return run({ ...manifest, build }, request, { deadlineMs, signal });
+    };
+
+    const red = await step([testDiff]);
+    expect(red).toMatchObject({ status: "failed", kind: "expected" });
+    expect((await executor.evidence.get(red.evidenceRefs[0])).output).toBe("  1 failing\n");
+    expect(await step([testDiff, fix])).toMatchObject({
+      status: "passed",
+      diffSha256: [sha256(testDiff), sha256(fix)],
+    });
+    expect(await step([testDiff], ["false"])).toMatchObject({ status: "failed", kind: "setup" });
+
+    const evidence = readdirSync(join(root, "state/evidence")).length;
+    expect(await step([testDiff, elsewhere])).toEqual({ status: "error", evidenceRefs: [] });
+    expect(readdirSync(join(root, "state/evidence"))).toHaveLength(evidence);
+    expect(containersOf(runId)).toEqual([]);
   });
 
   test.skipIf(process.env.KAB_NETWORK !== "1")(
