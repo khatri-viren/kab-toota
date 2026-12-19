@@ -1,0 +1,33 @@
+{
+  "schemaVersion": 1,
+  "caseId": "underscore-shuffle-string",
+  "repository": "https://github.com/jashkenas/underscore.git",
+  "good": "e4743ab712b8ab42ad4ccb48b155034d02394e4d",
+  "bad": "cbecaf0377a3fde1e25fdb3d3138b27466bc4eb7",
+  "runtime": "node@24.8.0",
+  "build": [
+    "node",
+    "--check",
+    "underscore.js"
+  ],
+  "repro": [
+    "node",
+    "/case/repro.mjs"
+  ],
+  "suite": [
+    "node",
+    "--require",
+    "/case/node-global.cjs",
+    "node_modules/qunit-cli/bin/qunit-cli",
+    "test/arrays.js",
+    "test/chaining.js",
+    "test/collections.js",
+    "test/cross-document.js",
+    "test/functions.js",
+    "test/objects.js",
+    "test/qunit-setup.js",
+    "test/utility.js"
+  ],
+  "failureSignature": "REPRO_SHUFFLE_STRING_UNCHANGED",
+  "timeoutMs": 60000
+}
