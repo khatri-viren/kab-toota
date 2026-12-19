@@ -55,6 +55,30 @@ describe("bisect", () => {
     }
   });
 
+  it("never names a wrong commit, whatever cannot be tested", async () => {
+    let seed = 20261219;
+    const random = (below: number) => {
+      seed = (seed * 1103515245 + 12345) % 2 ** 31;
+      return Math.floor((seed / 2 ** 31) * below);
+    };
+    const verdicts = { identified: 0, ambiguous: 0 };
+    for (let round = 0; round < 500; round++) {
+      const commits = line(3 + random(30));
+      const culprit = 1 + random(commits.length - 1);
+      const skipped = Array.from({ length: random(commits.length) }, () =>
+        random(commits.length),
+      ).filter((i) => i > 0 && i < commits.length - 1);
+      const { result } = await setup(commits, brokenAt(culprit, skipped)).run();
+      // Exact only when both sides of the boundary can be tested, otherwise a set that holds it.
+      const provable = !skipped.includes(culprit) && !skipped.includes(culprit - 1);
+      expect(result.verdict).toBe(provable ? "identified" : "ambiguous");
+      expect(result.culprit).toBe(provable ? commits[culprit] : null);
+      expect(result.candidates).toContain(commits[culprit]);
+      verdicts[provable ? "identified" : "ambiguous"]++;
+    }
+    expect(Math.min(...Object.values(verdicts))).toBeGreaterThan(50);
+  });
+
   it("publishes every candidate when commits at the boundary cannot be tested", async () => {
     const commits = line(10);
     const { result } = await setup(commits, brokenAt(6, [4, 5])).run();
