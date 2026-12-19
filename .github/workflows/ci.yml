@@ -1,0 +1,88 @@
+name: Backend and product quality
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  checks:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .nvmrc
+          package-manager-cache: false
+      - run: npm install --global npm@11.6.0
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npm run lint
+      - name: Test agents and contracts with root-relative LCOV
+        run: npm run coverage
+      - run: npm run build
+      - name: Check web workspace as its scripts become available
+        run: |
+          npm run --workspace web --if-present typecheck
+          npm run --workspace web --if-present lint
+          npm run --workspace web --if-present test
+          npm run --workspace web --if-present build
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: product-lcov
+          path: coverage/lcov.info
+          if-no-files-found: error
+          retention-days: 1
+
+  product-gate:
+    needs: checks
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    # Store the token ONLY in this protected environment. Review PR code and
+    # scanner configuration before approving; never run npm or tests here.
+    environment: sonar-product
+    steps:
+      - name: Require a trusted revision and configured product project
+        env:
+          SAME_REPO: ${{ github.event_name == 'push' || github.event.pull_request.head.repo.full_name == github.repository }}
+          PROJECT: ${{ vars.SONAR_PROJECT_KEY }}
+          ORGANIZATION: ${{ vars.SONAR_ORGANIZATION }}
+        run: |
+          if [[ "$SAME_REPO" != true ]]; then
+            echo 'Fork requires a reviewed same-repository scan before merge.' >&2
+            exit 1
+          fi
+          [[ "$PROJECT" =~ ^[a-zA-Z0-9_.:-]+$ && "$ORGANIZATION" =~ ^[a-zA-Z0-9_.-]+$ ]] || {
+            echo 'Set SONAR_PROJECT_KEY and SONAR_ORGANIZATION for sonar-product.' >&2
+            exit 1
+          }
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: product-lcov
+          path: coverage
+      - name: Require the assigned quality gate on this revision
+        uses: SonarSource/sonarqube-scan-action@df8fcbf68e4d0aa897a60b23717c13dec6bfe079 # v9.0.0
+        env:
+          SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
+        with:
+          args: >-
+            -Dsonar.host.url=https://sonarcloud.io
+            -Dsonar.organization=${{ vars.SONAR_ORGANIZATION }}
+            -Dsonar.projectKey=${{ vars.SONAR_PROJECT_KEY }}
+            -Dsonar.scm.revision=${{ github.event.pull_request.head.sha || github.sha }}
+            -Dsonar.qualitygate.wait=true
+            -Dsonar.qualitygate.timeout=600

@@ -12,7 +12,15 @@ import {
   type Stage,
   VerificationResult,
 } from "../../../contracts/index.js";
+import { writeReport } from "../reporting/index.js";
+import { describeCase, reconcile } from "../scribe/index.js";
 import { BudgetState, emptyBudget, spentMicros } from "./budget.js";
+import {
+  type VerificationContext,
+  type VerificationServices,
+  verificationProgress,
+  verifyWithProgress,
+} from "./verification.js";
 import { fixtureDriver } from "./fixtures.js";
 import { openJournal } from "./journal.js";
 import { freezeQueue, nextCase } from "./queue.js";
@@ -30,10 +38,10 @@ const state = z.strictObject({
   investigation: InvestigationResult.optional(),
   patch: PatchProposal.optional(),
   verification: VerificationResult.optional(),
+  verificationProgress: verificationProgress.optional(),
   report: MorningReport.optional(),
 });
 type State = z.infer<typeof state>;
-type CaseOutcome = z.infer<typeof outcome>;
 
 // Synthetic workers cannot certify a fix. Only the explicit sample preflight supplies a live driver.
 export interface DemoWorkers {
@@ -45,8 +53,7 @@ export interface DemoWorkers {
     feedback: string | null,
     context: RepairContext,
   ) => Promise<PatchProposal>;
-  verifier: (patch: PatchProposal) => Promise<VerificationResult>;
-  scribe: (item: RegressionCase, current: Readonly<State>) => Promise<CaseOutcome>;
+  verifier: (patch: PatchProposal, context: VerificationContext) => Promise<VerificationResult>;
 }
 export interface DemoOptions {
   stateDir: string;
@@ -71,7 +78,46 @@ function exportEvents(dir: string, events: RunEvent[]) {
   renameSync(`${file}.tmp`, file);
 }
 
-export async function runDemo(options: DemoOptions): Promise<MorningReport | undefined> {
+export function runDemo(options: DemoOptions) {
+  return runWorkflow(options, null);
+}
+
+/** Programmatic entry point only. No CLI flag can promote demo workers into real runs. */
+export interface VerifiedOptions extends Omit<DemoOptions, "workers" | "driver"> {
+  workers: Omit<DemoWorkers, "verifier"> & { synthetic: false };
+  driver: RepairDriver;
+  services: VerificationServices;
+  reportsDir: string;
+}
+export function runWithVerification(options: VerifiedOptions) {
+  const { services, reportsDir } = options;
+  if (
+    options.workers.synthetic !== false ||
+    options.driver.id === fixtureDriver.id ||
+    options.driver.id.startsWith("sample-") ||
+    [...options.queue, ...(options.reserve ?? [])].some((item) =>
+      item.repository.startsWith("fixture:"),
+    )
+  ) {
+    throw new Error("A demo or preflight driver cannot verify real cases");
+  }
+  return runWorkflow(
+    {
+      ...options,
+      workers: {
+        ...options.workers,
+        verifier: (patch, context) => verifyWithProgress(patch, context, services, false),
+      },
+    },
+    { servicesId: id.parse(services.id), reportsDir },
+  );
+}
+
+async function runWorkflow(
+  options: DemoOptions,
+  live: { servicesId: string; reportsDir: string } | null,
+): Promise<MorningReport | undefined> {
+  const synthetic = live === null;
   const { stateDir, executionSha, resume, workers } = options;
   const runId = id.parse(options.runId);
   const queue = freezeQueue(options.queue, options.reserve);
@@ -83,7 +129,8 @@ export async function runDemo(options: DemoOptions): Promise<MorningReport | und
   const fingerprint = createHash("sha256")
     .update(
       JSON.stringify({
-        version: 2,
+        version: 3,
+        verifier: live?.servicesId ?? null,
         executionSha,
         queue,
         targetMs,
@@ -103,9 +150,14 @@ export async function runDemo(options: DemoOptions): Promise<MorningReport | und
       saved === undefined
         ? { events: [], results: [], budget: emptyBudget(), artifacts: {} }
         : state.parse(saved);
+    function publish(report: MorningReport) {
+      reconcile(report, current.events);
+      writeReport(live?.reportsDir ?? join(dir, "reports"), report);
+      return report;
+    }
     if (current.report) {
       exportEvents(dir, current.events);
-      return current.report;
+      return publish(current.report);
     }
     const record = (
       stage: RunEvent["stage"],
@@ -115,10 +167,13 @@ export async function runDemo(options: DemoOptions): Promise<MorningReport | und
     ) => {
       const at = new Date(Date.now()).toISOString();
       const repair = stage === "fixer" && event === "completed" ? current.patch : undefined;
+      const verified =
+        stage === "verifier" && event === "completed" ? current.verification : undefined;
+      const label = synthetic ? "Synthetic " : "";
       current.events.push(
         RunEvent.parse({
           schemaVersion: 1,
-          synthetic: true,
+          synthetic,
           runId,
           seq: current.events.length + 1,
           at,
@@ -126,12 +181,14 @@ export async function runDemo(options: DemoOptions): Promise<MorningReport | und
           stage,
           event,
           attempt,
-          status: repair?.status ?? event,
+          status: verified?.decision ?? repair?.status ?? event,
           summary: repair
-            ? `Synthetic repair ${repair.status}; run spend (micros): ${spentMicros(current.budget) ?? "unknown"}`
-            : `Synthetic ${stage} ${event}`,
+            ? `${label}repair ${repair.status}; run spend (micros): ${spentMicros(current.budget) ?? "unknown"}`
+            : `${label}${stage} ${verified?.decision ?? event}`,
           evidenceRefs:
-            repair?.status === "proposed" ? [repair.test.ref, repair.implementation.ref] : [],
+            repair?.status === "proposed"
+              ? [repair.test.ref, repair.implementation.ref]
+              : (verified?.evidenceRefs ?? []),
           ...(stage === "run" && event === "started" ? { executionSha } : {}),
           ...(event === "finished" ? { elapsedMs: current.report?.elapsedMs } : {}),
         }),
@@ -221,11 +278,28 @@ export async function runDemo(options: DemoOptions): Promise<MorningReport | und
           "verifier",
           async () => {
             const patch = PatchProposal.parse(current.patch);
-            const verification = VerificationResult.parse(await workers.verifier(patch));
+            const verification = VerificationResult.parse(
+              await workers.verifier(patch, {
+                item,
+                deadlineMs,
+                signal: options.signal ?? new AbortController().signal,
+                investigation: InvestigationResult.parse(current.investigation),
+                artifacts: current.artifacts,
+                progress: current.verificationProgress,
+                save(progress) {
+                  current.verificationProgress = progress;
+                  journal.commit(current);
+                },
+              }),
+            );
             match(verification);
-            if (verification.attempt !== attempt || verification.decision === "ready_for_review")
+            if (
+              verification.attempt !== attempt ||
+              (synthetic && verification.decision === "ready_for_review")
+            )
               throw new Error("Demo cannot certify a repair or reuse a stale attempt");
             current.verification = verification;
+            delete current.verificationProgress;
           },
           attempt,
         ),
@@ -252,14 +326,7 @@ export async function runDemo(options: DemoOptions): Promise<MorningReport | und
         ...repair(1),
         ...repair(2),
         step("scribe", async () => {
-          const result = outcome.parse(await workers.scribe(item, current));
-          if (
-            result.caseId !== caseId ||
-            result.decision !== (current.verification?.decision ?? "not_attempted") ||
-            result.verdict !== (current.investigation?.verdict ?? "invalid")
-          )
-            throw new Error("Report does not match evidence");
-          current.results.push(result);
+          current.results.push(describeCase(runId, item, current, synthetic));
           delete current.active;
           delete current.endpoints;
           delete current.investigation;
@@ -274,17 +341,20 @@ export async function runDemo(options: DemoOptions): Promise<MorningReport | und
       schemaVersion: 1,
       runId,
       executionSha,
-      synthetic: true,
+      synthetic,
       start,
       end,
       elapsedMs: Date.parse(end) - Date.parse(start),
       costMicros: spentMicros(current.budget),
       interruptions: current.events.filter((e) => e.event === "resumed").length,
-      totals: { cases: current.results.length, ready: 0 },
+      totals: {
+        cases: current.results.length,
+        ready: current.results.filter((c) => c.decision === "ready_for_review").length,
+      },
       cases: current.results,
     });
     record("run", "finished");
-    return current.report;
+    return publish(current.report);
   } finally {
     journal.close();
   }

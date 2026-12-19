@@ -1,5 +1,6 @@
 import { synthetic } from "../../../contracts/fixtures/synthetic.js";
 import { generateRepair, type RepairDriver } from "./repair.js";
+import { verifyWithProgress } from "./verification.js";
 import type { DemoWorkers } from "./workflow.js";
 
 const source = { path: "src/add.js", content: "export const add = (a, b) => a - b;\n" };
@@ -29,20 +30,29 @@ export function fixtureWorkers(runId: string): DemoWorkers {
     bisector: async (item) => synthetic(runId, item.caseId).InvestigationResult,
     fixer: (investigation, attempt, feedback, context) =>
       generateRepair({ investigation, attempt, feedback, source, test }, context),
-    verifier: async (patch) => ({
-      ...synthetic(runId, patch.caseId).VerificationResult,
-      attempt: patch.attempt,
-    }),
-    scribe: async (item, state) => ({
-      caseId: item.caseId,
-      verdict: state.investigation?.verdict ?? "invalid",
-      decision: state.verification?.decision ?? "not_attempted",
-      evidenceRefs: state.investigation?.evidenceRefs ?? [],
-      risks: [
-        "Synthetic data only. No real tests or target analysis.",
-        ...(state.patch?.status === "failed" ? [state.patch.reason] : []),
-      ],
-      nextAction: "Run a real investigation before review.",
-    }),
+    verifier: (patch, context) =>
+      verifyWithProgress(
+        patch,
+        context,
+        {
+          id: "fixture-verification",
+          plan: () => ({
+            source: source.path,
+            test: test.path,
+            project: "fixture",
+            candidate: null,
+          }),
+          execute: async (_, request) => ({
+            ...(request.step === "red"
+              ? ({ status: "failed", kind: "expected" } as const)
+              : ({ status: "passed" } as const)),
+            evidenceRefs: [`synthetic-${request.step}`],
+            diffSha256: [...request.diffSha256],
+          }),
+          lookup: async () => null,
+          poll: async () => null,
+        },
+        true,
+      ),
   };
 }

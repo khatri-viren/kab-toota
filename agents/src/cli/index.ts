@@ -65,6 +65,10 @@ if (!args.success) {
       targetMs: multi ? 60_000 : 0,
     });
     console.log(`Synthetic example only. Events: agents/state/${folder}/${runId}/events.jsonl`);
+    if (report)
+      console.log(
+        `Private sample reports: agents/state/${folder}/${runId}/reports/${runId}.{json,md}`,
+      );
     if (driver && report?.cases[0]?.decision !== "unverified") process.exitCode = 1;
     console.log(
       report

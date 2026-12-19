@@ -1,0 +1,178 @@
+import {
+  InvestigationResult,
+  MorningReport,
+  PatchProposal,
+  type RegressionCase,
+  type RunEvent,
+  VerificationResult,
+} from "../../../contracts/index.js";
+import { target } from "../integrations/sonar/index.js";
+import { patchDigest } from "../verifier/index.js";
+
+type Outcome = MorningReport["cases"][number];
+interface Evidence {
+  investigation?: InvestigationResult;
+  patch?: PatchProposal;
+  verification?: VerificationResult;
+}
+const actions = {
+  ready_for_review: "Review the implementation and regression test before merging.",
+  needs_work: "Correct the failed checks and repeat independent verification.",
+  unverified: "Obtain missing test or target analysis evidence before review.",
+  not_attempted: "Resolve investigation or generation blockers before retrying.",
+};
+// Only known controller codes may cross the boundary. Never propagate arbitrary failure prose.
+const reasonCode =
+  /^(?:invalid_repair_input|cancelled_or_expired|usage_unresolved|invalid_proposal|budget_(?:overrun|overflow|run_limit|provider_limit|case_limit|invalid_limits|invalid_amount|invalid_state|invalid_call)|tirion_(?:transient|timeout|aborted|invalid_request|spawn_error|nonzero_exit|output_too_large|invalid_output))$/;
+
+export function describeCase(
+  runId: string,
+  item: RegressionCase,
+  input: Evidence,
+  synthetic: boolean,
+): Outcome {
+  const investigation = input.investigation && InvestigationResult.parse(input.investigation);
+  const patch = input.patch && PatchProposal.parse(input.patch);
+  const verification = input.verification && VerificationResult.parse(input.verification);
+  for (const row of [investigation, patch, verification]) {
+    if (row && (row.runId !== runId || row.caseId !== item.caseId))
+      throw new Error("Unrelated case evidence");
+  }
+  if (
+    (investigation && (investigation.good !== item.good || investigation.bad !== item.bad)) ||
+    (patch && (patch.base !== item.bad || investigation?.verdict !== "identified")) ||
+    (verification && (patch?.status !== "proposed" || verification.attempt !== patch.attempt))
+  ) {
+    throw new Error("Mismatched case evidence");
+  }
+  const proposal = patch?.status === "proposed" ? patch : null;
+  const scan = verification?.scan ?? null;
+  if (
+    scan &&
+    (!proposal ||
+      scan.base !== item.bad ||
+      scan.candidate === item.bad ||
+      scan.patchDigest !== patchDigest(proposal) ||
+      !target.shape.project.safeParse(scan.project).success)
+  ) {
+    throw new Error("Unrelated analysis");
+  }
+  const decision = verification?.decision ?? "not_attempted";
+  if (
+    decision === "ready_for_review" &&
+    (synthetic ||
+      scan?.gate !== "pass" ||
+      !verification?.evidenceRefs.length ||
+      !verification.baseline ||
+      verification.baseline === "not_run" ||
+      verification.before !== "fail" ||
+      [verification.after, verification.repro, verification.suite].some(
+        (result) => result !== "pass",
+      ))
+  ) {
+    throw new Error("Missing review evidence");
+  }
+  const risks: string[] = [];
+  if (synthetic) risks.push("Synthetic data only. No real tests or target analysis.");
+  if (investigation?.verdict !== "identified") risks.push("No confirmed regression boundary.");
+  if (verification?.baseline === "fail")
+    risks.push("The original suite had pre-existing failures.");
+  if (proposal && !scan) {
+    if (!verification || verification.baseline === "not_run")
+      risks.push("Baseline or artifact verification incomplete.");
+    else if (verification.before !== "fail")
+      risks.push("The regression test did not establish the expected failure.");
+    else if (verification.after !== "pass")
+      risks.push("The frozen test did not pass with the implementation.");
+    else if (verification.repro !== "pass")
+      risks.push("The independent reproduction did not pass.");
+    else if (verification.suite !== "pass") risks.push("The full suite did not pass.");
+    risks.push("No matching target analysis.");
+  }
+  if (scan?.gate === "fail") risks.push("Target quality gate failed.");
+  if (patch?.status === "failed")
+    risks.push(reasonCode.test(patch.reason) ? patch.reason : "Repair generation failed.");
+  return MorningReport.shape.cases.element.parse({
+    caseId: item.caseId,
+    verdict: investigation?.verdict ?? "invalid",
+    decision,
+    risks,
+    nextAction: synthetic ? "Run a real investigation before review." : actions[decision],
+    evidenceRefs: [
+      ...new Set([...(investigation?.evidenceRefs ?? []), ...(verification?.evidenceRefs ?? [])]),
+    ],
+    evidence: {
+      good: item.good,
+      bad: item.bad,
+      culprit: investigation?.culprit ?? null,
+      parent: investigation?.parent ?? null,
+      candidates: investigation?.candidates ?? [],
+      probes:
+        investigation?.probes.map(({ commit, result, reason }) => {
+          if (result !== "skip") return { commit, result };
+          const skipReason = [
+            "build_failed",
+            "timeout",
+            "missing_dependency",
+            "unrelated_failure",
+          ].includes(reason)
+            ? reason
+            : "unclassified";
+          return { commit, result, skipReason };
+        }) ?? [],
+      investigationMs: investigation?.durationMs ?? null,
+      patch: proposal && {
+        attempt: proposal.attempt,
+        test: proposal.test,
+        implementation: proposal.implementation,
+      },
+      checks: verification
+        ? {
+            baseline: verification.baseline,
+            before: verification.before,
+            after: verification.after,
+            repro: verification.repro,
+            suite: verification.suite,
+          }
+        : null,
+      scan,
+    },
+  });
+}
+
+/** Only committed, terminal runs may be projected. Never infer success from missing rows. */
+export function reconcile(report: MorningReport, events: readonly RunEvent[]) {
+  const first = events[0];
+  const last = events.at(-1);
+  const completed = events.filter((e) => e.stage === "scribe" && e.event === "completed");
+  const ready = report.cases.filter((c) => c.decision === "ready_for_review").length;
+  if (
+    first?.event !== "started" ||
+    first.stage !== "run" ||
+    first.executionSha !== report.executionSha ||
+    first.at !== report.start ||
+    last?.event !== "finished" ||
+    last.stage !== "run" ||
+    last.elapsedMs !== report.elapsedMs ||
+    Date.parse(report.end) - Date.parse(report.start) !== report.elapsedMs ||
+    events.some(
+      (e, i) => e.runId !== report.runId || e.seq !== i + 1 || e.synthetic !== report.synthetic,
+    ) ||
+    report.interruptions !== events.filter((e) => e.event === "resumed").length ||
+    ready !== report.totals.ready ||
+    (report.synthetic && ready > 0) ||
+    report.totals.cases !== report.cases.length ||
+    completed.length !== report.cases.length ||
+    new Set(report.cases.map((c) => c.caseId)).size !== report.cases.length ||
+    report.cases.some((c, i) => completed[i].caseId !== c.caseId)
+  ) {
+    throw new Error("Report does not match committed events");
+  }
+  if (
+    /\b(?:gh[pousr]_|github_pat_|sk-|xox[baprs]-|AKIA|squ_|sqp_|sqa_)[a-zA-Z0-9_-]{12,}/.test(
+      JSON.stringify(report),
+    )
+  ) {
+    throw new Error("Potential secret in report identifiers");
+  }
+}

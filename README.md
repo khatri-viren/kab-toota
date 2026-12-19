@@ -4,7 +4,7 @@ Kab Toota is being built to identify which commit introduced a regression in a p
 
 ## Synthetic offline demo
 
-The demo orchestrates fixture workers through the project-local Omega package. Its worker results, events and reports are synthetic; the Fixer fixture exercises parsing and budget bookkeeping without starting a subprocess. Nothing in this demo inspects or executes a target repository. Run IDs identify checkpoints: use a fresh ID for each run. The checkpoint fingerprint is version 2 and covers the execution SHA, queued cases, target duration and driver limits, so old demo checkpoints may not resume under this version.
+The demo orchestrates fixture workers through the project-local Omega package. Its worker results, events and reports are synthetic; the Fixer fixture exercises parsing and budget bookkeeping without starting a subprocess. Nothing in this demo inspects or executes a target repository. Run IDs identify checkpoints: use a fresh ID for each run. Checkpoint fingerprint v3 covers the execution SHA, queued cases, target duration, driver limits and verification mode. Start a fresh run rather than resuming a v2 checkpoint.
 
 Prerequisites: Node.js 22.18 or later and npm 11.6.0 (see `package.json`). From this directory:
 
@@ -24,6 +24,8 @@ npm start -- resume offline-queue-v2 --queue
 
 State and event exports are written under `agents/state/demo/<run-id>/`; `/agents/state/` is Git-ignored private local runtime state. Treat it as synthetic, local data, not evidence to share or commit. Use a new run ID instead of reusing IDs from earlier demos.
 
+After completion, read `agents/state/demo/<run-id>/reports/<run-id>.md` or its `.json` counterpart. The Verifier checks actual Fixer diff structure and hashes but the executor supplies **simulated** test outcomes. No synthetic case can reach `ready_for_review`. The Scribe includes skipped and failed cases. Resuming a completed run regenerates the reports from the journal without another model call.
+
 ## Opt-in live sample
 
 Choose **one** profile. Check `tirion auth status chatgpt` or `tirion auth status claude-plan` on the runner and confirm the account's usage limits first. Use a new run ID and a positive reservation in microdollars.
@@ -40,8 +42,8 @@ A live ChatGPT OAuth check produced separate test and implementation diffs for t
 ## Actual work remaining
 
 - Connect real investigation stages to authorized, isolated target execution and evidence capture.
-- Implement real verification, reporting and the web experience; exercise interruption and recovery on an authorized case.
-- Establish trustworthy results on a real case. SonarQube analysis has not been run and is not currently integrated; there is no qualifying run.
+- Connect the [verification and reporting backend](BACKEND.md) to the isolated executor and trusted target scanner, then exercise interruption and recovery on an authorized case. The web experience remains separate.
+- Configure the protected product scan in GitHub and confirm the event quality gate on `main`. Neither a live target scan nor a passing product gate has been established by the offline checks. There is no qualifying run.
 
 See the [runtime handoff](RUNTIME.md) for integration gates and the [team plan](PLAN.md) for milestones. Keep synthetic output clearly distinguished from real evidence.
 
