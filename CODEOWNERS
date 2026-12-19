@@ -1,0 +1,22 @@
+# Runtime, Fixer and shared configuration
+* @khatri-viren
+
+# Schemas and consumer tests
+/contracts/ @khatri-viren @adi790uu @prashantxy
+
+# Investigation and execution
+/cases/ @adi790uu
+/agents/*/investigator/ @adi790uu
+/agents/*/bisector/ @adi790uu
+/agents/*/git/ @adi790uu
+/agents/*/execution/ @adi790uu
+/agents/*/evaluation/ @adi790uu
+
+# Verification, reporting and quality
+/agents/*/verifier/ @prashantxy
+/agents/*/scribe/ @prashantxy
+/agents/*/reporting/ @prashantxy
+/agents/*/integrations/sonar/ @prashantxy
+/web/ @prashantxy
+/.github/workflows/ @prashantxy
+/sonar-project.properties @prashantxy

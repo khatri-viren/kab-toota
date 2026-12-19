@@ -92,8 +92,8 @@ For the tie-breaker, show a trace from Omega's diagnosis to Tirion's patch, the 
 ### Omega (all three agent developers)
 
 - Needs Node.js **22.18 or later**.
-- Pick one compatible Node version ≥22.18, pin it and the npm version for local development and CI. Use the event's `npm i -g @future-agi/omega` and `omega setup`; record the tested CLI version.
-- Use the library route: have Tirion create `kab-toota/` with npm workspaces `agents` and `web`. From `kab-toota/agents/`, run `npm install @future-agi/omega-core @future-agi/omega-sdk @future-agi/omega-memory`. Don't use the `@omega` scope or run a second `omega init` inside the existing workspace. Commit one root lockfile.
+- Use the pinned Node 24.8.0 (`.nvmrc`) and npm 11.6.0. Run `npm ci` at the repo root and `npm run omega -- --version` to check the project-local Omega CLI (1.5.0). No global installation or model login is needed for the offline demo. Use `npm run omega -- setup` for interactive provider setup only after choosing a live model and budget.
+- The `agents` workspace uses `@future-agi/omega-core`, `@future-agi/omega-sdk` and `@future-agi/omega-memory`. Keep `web` in the same npm workspace tree. Don't use the `@omega` scope or run a second `omega init`. Commit one root lockfile.
 - Reference recipes from the cookbook at github.com/future-agi/omega:
   - **#39** for saving progress and recovering from a crash. We need this for the pull-the-plug test.
   - **#41** for running an agent every night.

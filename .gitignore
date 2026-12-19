@@ -5,6 +5,7 @@
 *.pem
 *.key
 .npmrc
+.omega/
 
 # Dependencies, build output and test artifacts
 node_modules/
