@@ -330,7 +330,8 @@ function prepare(
       const match = /^:100644 100644 [0-9a-f]{40} [0-9a-f]{40} M\t(.+)$/.exec(line);
       return match?.[1];
     });
-    if ([...touched].sort().join("\n") !== [...expected].sort().join("\n")) {
+    const order = (a?: string, b?: string) => (a === b ? 0 : (a ?? "") < (b ?? "") ? -1 : 1);
+    if ([...touched].sort(order).join("\n") !== [...expected].sort(order).join("\n")) {
       throw new LiveServicesError("invalid_diff");
     }
     const message = ["commit-tree", tree, "-p", bad, "-m", "kab-toota candidate"];

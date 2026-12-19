@@ -81,9 +81,16 @@ function checkContent(value: unknown, bad: (reason: string) => never, label: str
   return text;
 }
 
+/** Exact UTF-16 code-unit order, independent of locale. */
+const byCodeUnit = (a: string, b: string) => (a < b ? -1 : Number(a > b));
+
 function checkFile(file: unknown, dir: "src" | "tests", label: string, caseId: string) {
   const entry = file as { path?: unknown; content?: unknown } | null;
-  if (!entry || typeof entry !== "object" || Object.keys(entry).sort().join() !== "content,path") {
+  if (
+    !entry ||
+    typeof entry !== "object" ||
+    Object.keys(entry).sort(byCodeUnit).join() !== "content,path"
+  ) {
     fail(`${label} shape`);
   }
   const path = entry.path;
@@ -277,7 +284,9 @@ function parseModelJson(text: unknown): { source: string; test: string } {
     return failResponse("not strict JSON");
   }
   const keys =
-    value && typeof value === "object" && !Array.isArray(value) ? Object.keys(value).sort() : [];
+    value && typeof value === "object" && !Array.isArray(value)
+      ? Object.keys(value).sort(byCodeUnit)
+      : [];
   if (keys.join() !== "source,test") failResponse("unexpected shape");
   const object = value as { source: unknown; test: unknown };
   return {

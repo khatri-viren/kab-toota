@@ -165,7 +165,9 @@ export async function loadRepairFiles(
   if (
     !request ||
     typeof request !== "object" ||
-    Object.keys(request).sort().join() !== "source,test"
+    Object.keys(request)
+      .sort((a, b) => (a < b ? -1 : Number(a > b)))
+      .join() !== "source,test"
   ) {
     throw new LiveFixerError("invalid_input");
   }
