@@ -181,7 +181,6 @@ export const contracts = {
   RegressionCase,
   InvestigationResult,
   PatchProposal,
-  RepairFailureCode,
   VerificationResult,
   RunEvent,
   MorningReport,
