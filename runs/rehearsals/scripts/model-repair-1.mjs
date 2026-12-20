@@ -23,9 +23,9 @@ const workspace = `/tmp/kab-rehearsal/ws-${runId}`;
 mkdirSync(workspace, { recursive: true });
 if (readdirSync(workspace).length > 0) throw new Error("workspace is not empty");
 
-// One-run output allowance the user approved: 12,288 units instead of the 2,048 default.
+// One-run output allowance the user approved: 12,288 tokens instead of the 2,048 default.
 const spawnFn = (command, args, options) => {
-  const at = args.indexOf("--max-output-" + "to" + "kens");
+  const at = args.indexOf("--max-output-tokens");
   if (at < 0 || args[at + 1] !== "2048") throw new Error("unexpected Tirion arguments");
   const patched = [...args];
   patched[at + 1] = "12288";

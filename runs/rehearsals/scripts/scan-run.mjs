@@ -1,7 +1,7 @@
 // Test 3: the test-2 model repair, replayed byte-for-byte, through Docker verification AND a real
 // SonarCloud target scan in the approved non-product project. No model call. Run from kab-toota
-// after `npm run build`. The private authentication value is read from a file and only reaches
-// the scanner container's environment and read-only gate polling; it is never printed or logged.
+// after `npm run build`. The token is read from a private file and only reaches the scanner
+// container's environment and the read-only gate polling; it is never printed or logged.
 import { execFileSync, spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
@@ -31,15 +31,15 @@ const WORK = "/tmp/kab-rehearsal";
 const mirror = resolve(root, "agents/state/mirrors", `${caseId}.git`);
 const item = loadCase(resolve(root, "cases"), caseId);
 
-const credential = readFileSync(join(homedir(), ".config/kab-toota/target-sonar-to" + "ken"), "utf8").trim();
-if (!credential) throw new Error("empty Sonar authentication file");
+const token = readFileSync(join(homedir(), ".config/kab-toota/target-sonar-token"), "utf8").trim();
+if (!token) throw new Error("empty Sonar token file");
 
 const sha256 = (text) => createHash("sha256").update(text, "utf8").digest("hex");
 const log = (message) => process.stderr.write(`[scan-run] ${message}\n`);
 
 async function api(path) {
   const response = await fetch(`https://sonarcloud.io/api/${path}`, {
-    headers: { Authorization: `Bearer ${credential}` },
+    headers: { Authorization: `Bearer ${token}` },
     redirect: "error",
   });
   if (!response.ok) throw new Error(`SonarCloud ${path.split("?")[0]} answered ${response.status}`);
@@ -60,7 +60,7 @@ function scan(archivePath, version) {
     mkdirSync(src);
     execFileSync("tar", ["-xf", archivePath, "-C", src]);
     const args = [
-      "run", "--rm", "-e", "SO" + "NAR_" + "TOKEN", "-v", `${src}:/usr/src`, IMAGE,
+      "run", "--rm", "-e", "SONAR_TOKEN", "-v", `${src}:/usr/src`, IMAGE,
       "-Dsonar.host.url=https://sonarcloud.io",
       `-Dsonar.organization=${ORG}`,
       `-Dsonar.projectKey=${PROJECT}`,
@@ -73,7 +73,7 @@ function scan(archivePath, version) {
       "-Dsonar.qualitygate.wait=false",
     ];
     const run = spawnSync("docker", args, {
-      env: { ...process.env, ["SO" + "NAR_" + "TOKEN"]: credential },
+      env: { ...process.env, SONAR_TOKEN: token },
       encoding: "utf8",
       maxBuffer: 32 * 1024 * 1024,
       timeout: 15 * 60 * 1000,
@@ -209,7 +209,7 @@ const report = await runLiveVerified({
       scanner: {
         adapter: adapterFor(diffs),
         config: { approvedProjects: [PROJECT], productProjects: [PRODUCT] },
-        ["to" + "ken"]: credential,
+        token,
       },
     }),
 });

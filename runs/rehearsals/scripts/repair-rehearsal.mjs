@@ -20,7 +20,7 @@ const TEST = "test/render-test.js";
 const show = (path) =>
   execFileSync("git", ["-C", mirror, "show", `${bad}:${path}`], { encoding: "utf8" });
 
-// The upstream fix: the partial's own (indented) text is the original template content.
+// The upstream fix: the partial's own (indented) text is the original template for its tokens.
 const before = "context, partials, value);";
 const sourceText = show(SOURCE);
 if (sourceText.split(before).length !== 2) throw new Error("fix anchor not found exactly once");
