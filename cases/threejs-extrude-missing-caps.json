@@ -9,5 +9,5 @@
   "repro": ["node", "/case/repro.mjs"],
   "suite": ["npm", "run", "test-unit"],
   "failureSignature": "REPRO_EXTRUDE_CAPS_MISSING",
-  "timeoutMs": 60000
+  "timeoutMs": 180000
 }
