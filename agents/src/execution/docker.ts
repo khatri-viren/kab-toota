@@ -31,7 +31,14 @@ export interface ContainerSpec {
   /** Host directory mounted read-only, the container's only view of the host. */
   mount?: { source: string; target: "/case" | "/input" };
   network?: true;
+  /** Writable host directory for a trusted tool's own downloads, never for target code. */
+  cache?: { source: string; target: "/cache" };
   env?: Record<string, string>;
+  /**
+   * Secret values given only to the Docker client process. The container argv names them
+   * (`--env NAME`) without a value, so they never appear in a process listing.
+   */
+  secretEnv?: Record<string, string>;
   /**
    * Fixed shell text, run as `sh -c script sh nonce ...args`. It must print `<nonce> ready` on
    * stderr once its inputs are in place, and before any target code runs.
@@ -58,6 +65,7 @@ const CONTROL_TIMEOUT_MS = 30_000;
 const REMOVE_TIMEOUT_MS = 60_000;
 const PREAMBLE_BYTES = 65_536;
 const LABEL = "kab-toota";
+const SECRET_NAME = /^SONAR_[A-Z0-9_]{1,32}$/;
 
 interface Control {
   code: number | null;
@@ -114,7 +122,11 @@ function containerArgs(name: string, nonce: string, spec: ContainerSpec): string
     ...(spec.mount
       ? ["--mount", `type=bind,src=${spec.mount.source},dst=${spec.mount.target},readonly`]
       : []),
+    ...(spec.cache
+      ? ["--mount", `type=bind,src=${spec.cache.source},dst=${spec.cache.target}`]
+      : []),
     ...Object.entries(env).flatMap(([key, value]) => ["--env", `${key}=${value}`]),
+    ...Object.keys(spec.secretEnv ?? {}).flatMap((key) => ["--env", key]),
     ...["--workdir", "/work", "--entrypoint", "/bin/sh", spec.image],
     ...["-c", spec.script, "sh", nonce, ...spec.args],
   ];
@@ -240,6 +252,10 @@ export class Docker {
 
   /** Runs one container to completion. Returns only once the container no longer exists. */
   async run(spec: ContainerSpec): Promise<ContainerResult> {
+    const secrets = Object.entries(spec.secretEnv ?? {});
+    if (secrets.some(([key, value]) => !SECRET_NAME.test(key) || typeof value !== "string")) {
+      throw new SandboxError("invalid_input", "Invalid secret environment");
+    }
     const name = `${LABEL}-${randomBytes(12).toString("hex")}`;
     const nonce = randomBytes(16).toString("hex");
     const { saveTo, limits, signal } = spec;
@@ -248,7 +264,7 @@ export class Docker {
 
     const started = performance.now();
     const child: ChildProcess = spawn(this.#command, containerArgs(name, nonce, spec), {
-      env: this.#env,
+      env: { ...this.#env, ...Object.fromEntries(secrets) },
       stdio: ["pipe", "pipe", "pipe"],
     });
     const { stdin, stdout } = child;

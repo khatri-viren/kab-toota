@@ -175,8 +175,18 @@ export interface LiveVerifiedOptions extends LiveOptions {
    * case or digest.
    */
   createServices?: (diffs: ProposalDiffLookup) => VerificationServices;
-  /** Approved paths for every case in the queue and reserve, and for no other case. */
+  /**
+   * Approved paths for every case in the queue and reserve that is not in `withoutRepair`, and for
+   * no other case.
+   */
   repairPaths: Readonly<Record<string, RepairPaths>>;
+  /**
+   * Queued cases explicitly run without an approved repair. They are investigated as usual; an
+   * identified one fails repair with `invalid_repair_input` before any model call.
+   */
+  withoutRepair?: readonly string[];
+  /** SHA-256 of further caller settings (model, scanner, test commands) a resume must match. */
+  settingsDigest?: string;
 }
 
 /** The proposal's private test and implementation diffs for a case and proposal digest. */
@@ -231,8 +241,9 @@ function failedRepair(investigation: InvestigationResult, attempt: number): Patc
 }
 
 /**
- * Programmatic opt-in for a real, verified run. No CLI flag, environment variable or default
- * reaches it, and nothing is paid for or uploaded unless the caller's driver and services do it. It composes the same reviewed manifests, real investigator, queue, journal and
+ * Explicit opt-in for a real, verified run: only `live --repair` or code reaches it, no environment
+ * variable or default does, and nothing is paid for or uploaded unless the caller's driver and
+ * services do it. It composes the same reviewed manifests, real investigator, queue, journal and
  * Scribe as `runLive`, then adds repair and verification through `runWithVerification`. There is
  * no demo, fixture or sample fallback: the driver and services must be trusted adapters. Only an
  * `identified` verdict with boundary proof reaches the Fixer, which sees just the two approved
@@ -275,8 +286,21 @@ export async function runLiveVerified(
   if (!services || typeof services.execute !== "function") {
     throw new Error("A verified live run needs a trusted driver and verification services");
   }
+  const queued = new Set([...options.caseIds, ...options.reserveIds]);
+  const withoutRepair = new Set(options.withoutRepair ?? []);
+  if (
+    [...withoutRepair].some(
+      (caseId) => !queued.has(caseId) || Object.hasOwn(options.repairPaths, caseId),
+    )
+  ) {
+    throw new Error("Cases without repair must be queued and have no repair paths");
+  }
+  if (options.settingsDigest !== undefined && !/^[a-f0-9]{64}$/.test(options.settingsDigest)) {
+    throw new Error("Invalid settings digest");
+  }
   const paths = new Map<string, RepairPaths>();
-  for (const caseId of [...options.caseIds, ...options.reserveIds]) {
+  for (const caseId of queued) {
+    if (withoutRepair.has(caseId)) continue;
     const approved = options.repairPaths[caseId];
     if (
       !approved ||
@@ -301,6 +325,16 @@ export async function runLiveVerified(
     return approved;
   };
   const manifests = new Map([...queue, ...reserve].map((item) => [item.caseId, item]));
+  const sortedPaths = [...paths].sort(([a], [b]) => (a < b ? -1 : 1));
+  // Unchanged for runs without the newer options, so their journals still resume.
+  const policy =
+    withoutRepair.size === 0 && options.settingsDigest === undefined
+      ? JSON.stringify(sortedPaths)
+      : JSON.stringify({
+          paths: sortedPaths,
+          withoutRepair: [...withoutRepair].sort(),
+          settings: options.settingsDigest ?? null,
+        });
   const mirror = environment.mirror ?? mirrorPath;
   const loadFiles = environment.loadFiles ?? loadRepairFiles;
   const casesDir = environment.casesDir ?? resolve("cases");
@@ -326,6 +360,7 @@ export async function runLiveVerified(
     if (!item || investigation.verdict !== "identified") {
       throw new Error("Repair requires a proven regression boundary in a queued case");
     }
+    if (withoutRepair.has(item.caseId)) return failedRepair(investigation, attempt);
     const signal = context.signal ?? new AbortController().signal;
     let files: Pick<RepairInput, "source" | "test">;
     try {
@@ -353,10 +388,8 @@ export async function runLiveVerified(
     executionSha,
     stateDir,
     reportsDir: environment.reportsDir ?? join(stateDir, runId, "reports"),
-    // Resuming with other approved paths must fail the fingerprint check.
-    binding: createHash("sha256")
-      .update(JSON.stringify([...paths].sort(([a], [b]) => (a < b ? -1 : 1))))
-      .digest("hex"),
+    // Resuming with other approved paths or settings must fail the fingerprint check.
+    binding: createHash("sha256").update(policy).digest("hex"),
     driver,
     services: bound,
     beforeVerify(patch, context) {

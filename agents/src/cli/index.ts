@@ -2,12 +2,14 @@ import { execFileSync } from "node:child_process";
 import { join, resolve } from "node:path";
 import { z } from "zod";
 import { synthetic } from "../../../contracts/fixtures/synthetic.js";
-import { id, stages, type Stage } from "../../../contracts/index.js";
+import { id, type Stage, stages } from "../../../contracts/index.js";
 import { readAudit } from "../evaluation/audit.js";
+import { isLiveModel, type SampleProfile } from "../integrations/tirion/index.js";
 import { fixtureWorkers } from "../runtime/fixtures.js";
 import { runLive } from "../runtime/live.js";
 import { sampleDriver } from "../runtime/preflight.js";
 import { runDemo } from "../runtime/workflow.js";
+import { loadSonarToken } from "./token.js";
 
 const demo = z.enum(["demo", "resume"]);
 const reservation = z
@@ -37,6 +39,25 @@ const targetMinutes = z
   .regex(/^[1-9]\d{0,4}$/)
   .transform(Number)
   .pipe(z.int().min(1).max(10_080));
+const budgetMicros = z
+  .string()
+  .regex(/^[1-9]\d{0,14}$/)
+  .transform(Number)
+  .pipe(z.int().min(2).max(Number.MAX_SAFE_INTEGER));
+const profiles = z.enum(["claude-plan", "chatgpt"]);
+const sonarProject = z
+  .string()
+  .regex(/^[A-Za-z0-9][A-Za-z0-9_.:-]{0,399}$/)
+  .refine((key) => key !== "khatri-viren_kab-toota" && !key.startsWith("khatri-viren_kab-toota:"));
+const sonarOrganization = z.string().regex(/^[a-z0-9][a-z0-9_-]{0,254}$/);
+
+interface RepairFlags {
+  profile: SampleProfile;
+  model: string;
+  budgetMicros: number;
+  approveSource: string[];
+  sonar?: { project: string; organization: string };
+}
 
 function parseLiveArgs(argv: string[]) {
   if (argv.length < 3) return null;
@@ -50,6 +71,13 @@ function parseLiveArgs(argv: string[]) {
   let sawStop = false;
   let sawTarget = false;
   let sawReserve = false;
+  let repair = false;
+  let profile: SampleProfile | undefined;
+  let model: string | undefined;
+  let budget: number | undefined;
+  let project: string | undefined;
+  let organization: string | undefined;
+  const approveSource: string[] = [];
   let index = 2;
   const firstCase = id.safeParse(argv[index]);
   if (!firstCase.success || argv[index].startsWith("--")) return null;
@@ -86,6 +114,31 @@ function parseLiveArgs(argv: string[]) {
         count += 1;
       }
       if (count === 0) return null;
+    } else if (flag === "--repair" && !repair) {
+      repair = true;
+    } else if (flag === "--profile" && profile === undefined) {
+      const parsed = profiles.safeParse(argv[index++]);
+      if (!parsed.success) return null;
+      profile = parsed.data;
+    } else if (flag === "--model" && model === undefined) {
+      model = argv[index++];
+      if (model === undefined) return null;
+    } else if (flag === "--budget" && budget === undefined) {
+      const parsed = budgetMicros.safeParse(argv[index++]);
+      if (!parsed.success) return null;
+      budget = parsed.data;
+    } else if (flag === "--approve-source") {
+      const caseId = id.safeParse(argv[index++]);
+      if (!caseId.success || approveSource.includes(caseId.data)) return null;
+      approveSource.push(caseId.data);
+    } else if (flag === "--sonar-project" && project === undefined) {
+      const parsed = sonarProject.safeParse(argv[index++]);
+      if (!parsed.success) return null;
+      project = parsed.data;
+    } else if (flag === "--sonar-organization" && organization === undefined) {
+      const parsed = sonarOrganization.safeParse(argv[index++]);
+      if (!parsed.success) return null;
+      organization = parsed.data;
     } else {
       return null;
     }
@@ -93,7 +146,40 @@ function parseLiveArgs(argv: string[]) {
   const allIds = [...caseIds, ...reserveIds];
   if (new Set(allIds).size !== allIds.length || (reserveIds.length > 0 && targetMs === 0))
     return null;
-  return { runId: runId.data, caseIds, reserveIds, targetMs, resume, stopAfter };
+  const base = { runId: runId.data, caseIds, reserveIds, targetMs, resume, stopAfter };
+  const repairOnly = [profile, model, budget, project, organization].some((v) => v !== undefined);
+  if (!repair) return repairOnly || approveSource.length > 0 ? null : base;
+  if (
+    profile === undefined ||
+    model === undefined ||
+    budget === undefined ||
+    !isLiveModel(profile, model) ||
+    approveSource.length === 0 ||
+    approveSource.some((caseId) => !allIds.includes(caseId)) ||
+    (project === undefined) !== (organization === undefined)
+  )
+    return null;
+  const flags: RepairFlags = { profile, model, budgetMicros: budget, approveSource };
+  if (project !== undefined && organization !== undefined) flags.sonar = { project, organization };
+  return { ...base, repair: flags };
+}
+
+function resumeCommand(options: NonNullable<ReturnType<typeof parseLiveArgs>>): string {
+  const args = ["live", options.runId, ...options.caseIds];
+  if (options.reserveIds.length > 0) args.push("--reserve", ...options.reserveIds);
+  if (options.targetMs > 0) args.push("--target-minutes", String(options.targetMs / 60_000));
+  const { repair } = options as { repair?: RepairFlags };
+  if (repair) {
+    args.push("--repair", "--profile", repair.profile, "--model", repair.model);
+    args.push("--budget", String(repair.budgetMicros));
+    for (const caseId of repair.approveSource) args.push("--approve-source", caseId);
+    if (repair.sonar) {
+      args.push("--sonar-project", repair.sonar.project);
+      args.push("--sonar-organization", repair.sonar.organization);
+    }
+  }
+  args.push("--resume");
+  return `npm start -- ${args.join(" ")}`;
 }
 
 function usage(): void {
@@ -102,6 +188,8 @@ function usage(): void {
       "       npm start -- resume <id> [--queue]\n" +
       "       npm start -- preflight <id> (--chatgpt|--claude-plan) <reservationMicros> (live; uses account quota)\n" +
       "       npm start -- live <runId> <caseId> [caseId ...] [--resume] [--stop-after investigator|bisector|scribe] [--reserve <caseId> ...] [--target-minutes <n>]\n" +
+      "           [--repair --profile claude-plan|chatgpt --model <model> --budget <micros> --approve-source <caseId> ...\n" +
+      "            [--sonar-project <key> --sonar-organization <org>]] (live; model calls, optional target upload)\n" +
       "       npm start -- audit <runId>",
   );
 }
@@ -109,8 +197,13 @@ function usage(): void {
 const argv = process.argv.slice(2);
 if (argv[0] === "live") {
   const options = parseLiveArgs(argv);
+  const repair = options && "repair" in options ? options.repair : undefined;
+  const token = repair?.sonar ? loadSonarToken() : undefined;
   if (!options) {
     usage();
+    process.exitCode = 2;
+  } else if (repair?.sonar && !token) {
+    console.error("Sonar flags need SONAR_TOKEN in the environment or the repository .env file.");
     process.exitCode = 2;
   } else {
     const controller = new AbortController();
@@ -118,18 +211,39 @@ if (argv[0] === "live") {
     const abort = () => controller.abort();
     for (const signal of handlers) process.once(signal, abort);
     try {
-      const report = await runLive({ ...options, signal: controller.signal });
-      const resumeArgs = ["live", options.runId, ...options.caseIds];
-      if (options.reserveIds.length > 0) resumeArgs.push("--reserve", ...options.reserveIds);
-      if (options.targetMs > 0)
-        resumeArgs.push("--target-minutes", String(options.targetMs / 60_000));
-      resumeArgs.push("--resume");
+      let report: Awaited<ReturnType<typeof runLive>>;
+      if (repair) {
+        console.error(
+          `Live verified run: real Tirion calls with ${repair.model}; the budget is a reservation, not a billing cap.` +
+            (repair.sonar ? ` Verified candidates are uploaded to ${repair.sonar.project}.` : ""),
+        );
+        // Loaded only here, so diagnosis-only runs never load the repair or scanner code.
+        const { runVerifiedLive } = await import("./verified.js");
+        report = await runVerifiedLive({
+          runId: options.runId,
+          caseIds: options.caseIds,
+          reserveIds: options.reserveIds,
+          targetMs: options.targetMs,
+          resume: options.resume,
+          stopAfter: options.stopAfter as "investigator" | "bisector" | "scribe" | undefined,
+          signal: controller.signal,
+          repair,
+          token,
+        });
+        if (report) {
+          const reports = join("agents/state/live", options.runId, "reports", options.runId);
+          console.log(`Private reports: ${reports}.json and ${reports}.md`);
+        }
+      } else {
+        report = await runLive({ ...options, signal: controller.signal });
+      }
+      const resume = resumeCommand(options);
       console.log(
         report
           ? JSON.stringify(report, null, 2)
           : controller.signal.aborted
-            ? `Interrupted live run ${options.runId}; cleanup completed. Resume with npm start -- ${resumeArgs.join(" ")}`
-            : `Paused live run ${options.runId}; resume with npm start -- ${resumeArgs.join(" ")}`,
+            ? `Interrupted live run ${options.runId}; cleanup completed. Resume with ${resume}`
+            : `Paused live run ${options.runId}; resume with ${resume}`,
       );
     } catch {
       console.error("Live run failed; inspect private run state before retrying.");

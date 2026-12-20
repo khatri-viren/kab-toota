@@ -1,0 +1,6 @@
+{
+  "source": "mustache.js",
+  "test": "test/render-test.js",
+  "testCommand": ["node", "node_modules/mocha/bin/_mocha", "--reporter", "spec", "{test}"],
+  "failureSignature": "failing"
+}

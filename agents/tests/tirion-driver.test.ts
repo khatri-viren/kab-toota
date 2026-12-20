@@ -149,6 +149,17 @@ describe("createTirionRepairDriver options", () => {
     }
     expect(() => make({ timeoutSeconds: 900 })).not.toThrow();
   });
+
+  it("accepts only an allowlisted model for the profile and names it in the id", () => {
+    expect(make({ model: "claude-opus-5" }).id).toBe("tirion-claude-plan-claude-opus-5-v1");
+    expect(make({ profile: "chatgpt", model: "gpt-6-luna" }).id).toBe(
+      "tirion-chatgpt-gpt-6-luna-v1",
+    );
+    for (const model of ["", "gpt-6-luna", "claude-opus-4", "claude-opus-5 ", 5]) {
+      expect(() => make({ model: model as never }), String(model)).toThrow(TirionDriverError);
+    }
+    expect(() => make({ profile: "chatgpt", model: "claude-opus-5" })).toThrow(TirionDriverError);
+  });
 });
 
 describe("invoke", () => {
@@ -177,6 +188,33 @@ describe("invoke", () => {
     expect(accounted).toEqual([
       [{ tokens: 3 }, { profile: "claude-plan", model: "claude-sonnet-5-5" }],
     ]);
+  });
+
+  it("passes an explicit model and timeout to the client, and the model to accounting", async () => {
+    const h = fakeClient(okResult());
+    const accounted: unknown[] = [];
+    const driver = make({
+      client: h.client,
+      model: "claude-opus-5",
+      timeoutSeconds: 900,
+      accounting: (_usage, context) => {
+        accounted.push(context);
+        return null;
+      },
+    });
+    const s = signal();
+    expect(await driver.invoke("fix it", s)).toEqual({ result: okResult(), actualMicros: null });
+    expect(h.calls.map((call) => call.req)).toEqual([
+      {
+        cwd: realpathSync(dir),
+        prompt: "fix it",
+        signal: s,
+        timeoutSeconds: 900,
+        profile: "claude-plan",
+        model: "claude-opus-5",
+      },
+    ]);
+    expect(accounted).toEqual([{ profile: "claude-plan", model: "claude-opus-5" }]);
   });
 
   it("settles only an exact, verified integer cost; zero only when accounting says zero", async () => {

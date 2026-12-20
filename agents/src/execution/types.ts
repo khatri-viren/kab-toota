@@ -13,8 +13,13 @@ export const ExecutionEvidence = z.strictObject({
   schemaVersion: z.literal(1),
   caseId: id,
   commit: commitSha,
-  operation: z.enum(["build", "repro", "suite"]),
+  /** `test` and patched `repro` or `suite` runs come from `DockerExecutor.check`. */
+  operation: z.enum(["build", "repro", "suite", "test"]),
   command: z.array(z.string()).min(1),
+  /** Set by `check`: the diffs applied to `commit`, in order. */
+  diffSha256: z.array(digest).max(2).optional(),
+  /** Set by `check`: whether the build failed, so that `command` never ran. */
+  buildFailed: z.boolean().optional(),
   /** The environment fingerprint the job ran under; see `Executor.environment`. */
   environment: digest,
   exitCode: z.int().nullable(),
