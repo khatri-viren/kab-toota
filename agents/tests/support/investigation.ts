@@ -8,7 +8,7 @@ import {
   SandboxError,
 } from "../../src/execution/types.js";
 import type { BisectStep, Decision, History } from "../../src/git/types.js";
-import { Ledger } from "../../src/investigator/ledger.js";
+import { Ledger, type LedgerOptions } from "../../src/investigator/ledger.js";
 
 export const SIGNATURE = "expected 2, received 0";
 export const ENVIRONMENT = "e".repeat(64);
@@ -140,8 +140,16 @@ export function ledgerFor(
   manifest: RegressionCase,
   journal = new MemoryJournal(),
   context = contextFor(),
+  extra: Partial<LedgerOptions> = {},
 ): Ledger {
-  return new Ledger({ manifest, executor, environment: ENVIRONMENT, context, journal });
+  return new Ledger({
+    manifest,
+    executor,
+    environment: ENVIRONMENT,
+    context,
+    journal,
+    ...extra,
+  });
 }
 
 /** Plain binary search over a line of commits, with the nearest untested commit after a skip. */

@@ -33,6 +33,60 @@ const probe = z.strictObject({
   reason: text,
 });
 const verdict = z.enum(["identified", "ambiguous", "flaky", "invalid", "untestable"]);
+
+/** How a case is investigated. Fast is the default; deep adds bounded probes across the history. */
+export const DEEP_DEFAULTS = { maxRevisions: 120, budgetMs: 65 * 60_000 } as const;
+export const InvestigationPolicy = z.discriminatedUnion("mode", [
+  z.strictObject({ mode: z.literal("fast") }),
+  z.strictObject({
+    mode: z.literal("deep"),
+    /** Distinct revisions tested, counting endpoints and ordinary bisection. */
+    maxRevisions: z.int().min(2).max(1000),
+    /** Local testing budget. It never extends the case deadline. */
+    budgetMs: z.int().positive().max(86_400_000),
+  }),
+]);
+export type InvestigationPolicy = z.infer<typeof InvestigationPolicy>;
+export type DeepPolicy = Extract<InvestigationPolicy, { mode: "deep" }>;
+export function deepPolicy(overrides: Partial<Omit<DeepPolicy, "mode">> = {}): DeepPolicy {
+  return InvestigationPolicy.parse({ mode: "deep", ...DEEP_DEFAULTS, ...overrides }) as DeepPolicy;
+}
+
+/** Public by construction: counts and commit IDs only, never target output. */
+export const HistoryCoverage = z.strictObject({
+  mode: z.literal("deep"),
+  maxRevisions: z.int().positive(),
+  budgetMs: z.int().positive(),
+  /** Why probing ended. `completed` means no untested revision is left in the interval. */
+  stopped: z.enum(["completed", "revision_cap", "time_budget", "case_deadline", "not_run"]),
+  /** Revisions in the interval, both endpoints included. */
+  revisions: count,
+  tested: count,
+  good: count,
+  bad: count,
+  /** Revisions that could not be judged (build failure, unrelated failure, rejected sandbox). */
+  skipped: count,
+  /** Revisions whose only runs timed out or crashed. */
+  errored: count,
+  untested: count,
+  /** True only when every revision in the interval was judged. Never inferred from a cap. */
+  exhaustive: z.boolean(),
+  /** Changes of result between consecutive judged revisions. `between` is what lies in between. */
+  transitions: z.array(
+    z.strictObject({
+      from: sha,
+      to: sha,
+      direction: z.enum(["break", "fix"]),
+      between: count,
+      adjacent: z.boolean(),
+    }),
+  ),
+  /** Largest runs of untested revisions, at most 20. */
+  gaps: z.array(z.strictObject({ after: sha, before: sha, untested: count })).max(20),
+  gapCount: count,
+});
+export type HistoryCoverage = z.infer<typeof HistoryCoverage>;
+
 export const InvestigationResult = z.strictObject({
   ...identity,
   ...endpoints,
@@ -43,6 +97,8 @@ export const InvestigationResult = z.strictObject({
   probes: z.array(probe),
   durationMs: count,
   evidenceRefs: refs,
+  /** Present only for deep investigations. */
+  history: HistoryCoverage.optional(),
 });
 export type InvestigationResult = z.infer<typeof InvestigationResult>;
 
@@ -149,6 +205,7 @@ const caseEvidence = z.strictObject({
     suite: true,
   }).nullable(),
   scan: VerificationResult.shape.scan,
+  history: HistoryCoverage.optional(),
 });
 
 export const MorningReport = z.strictObject({
@@ -192,6 +249,8 @@ export interface JobContext {
   deadlineMs: number;
   signal: AbortSignal;
   progress: (summary: string) => void;
+  /** Set by the workflow for deep investigations only; absent means fast. */
+  policy?: InvestigationPolicy;
 }
 export type ExecuteJob = (
   job: { manifest: RegressionCase; operation: "build" | "repro" | "suite"; commit: string },

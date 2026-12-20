@@ -87,6 +87,27 @@ export function renderMarkdown(report: MorningReport): string {
             `- ${code(p.commit)} — **${p.result}**${p.skipReason ? ` (${p.skipReason})` : ""}`,
           );
       else lines.push("No probe results recorded.");
+      if (e.history) {
+        const h = e.history;
+        lines.push(
+          "",
+          "#### History coverage",
+          "",
+          `- Mode: deep; stopped: ${h.stopped}; limits: ${h.maxRevisions} revisions, ${h.budgetMs} ms`,
+          `- Revisions: ${h.revisions}; tested ${h.tested} (good ${h.good}, bad ${h.bad}, skipped ${h.skipped}, errored ${h.errored}); untested ${h.untested}`,
+          `- Exhaustive: ${h.exhaustive ? "Yes, every revision was judged" : "No. Untested revisions are not assumed good or bad"}`,
+        );
+        for (const t of h.transitions)
+          lines.push(
+            `- Transition (${t.direction}): ${code(t.from)} → ${code(t.to)}; ${t.adjacent ? "adjacent" : `uncertain, ${t.between} revisions between`}`,
+          );
+        for (const g of h.gaps)
+          lines.push(
+            `- Gap: ${g.untested} untested after ${code(g.after)}, before ${code(g.before)}`,
+          );
+        if (h.gapCount > h.gaps.length)
+          lines.push(`- ${h.gapCount - h.gaps.length} smaller gaps not listed`);
+      }
       lines.push("", "#### Patch references", "");
       if (e.patch)
         lines.push(

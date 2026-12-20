@@ -6,6 +6,7 @@ import { createHash } from "node:crypto";
 import { rm } from "node:fs/promises";
 import { join } from "node:path";
 import {
+  type DeepPolicy,
   InvestigationResult,
   id,
   type JobContext,
@@ -68,7 +69,12 @@ export async function createEngine(options: EngineOptions): Promise<Engine> {
 
   async function withCase<T>(
     item: RegressionCase,
-    work: (manifest: RegressionCase, history: History, ledger: Ledger) => Promise<T>,
+    work: (
+      manifest: RegressionCase,
+      history: History,
+      ledger: Ledger,
+      deep: DeepPolicy | undefined,
+    ) => Promise<T>,
     rejected: (manifest: RegressionCase, error: HistoryError) => T,
   ): Promise<T> {
     const manifest = RegressionCase.parse(item);
@@ -76,15 +82,34 @@ export async function createEngine(options: EngineOptions): Promise<Engine> {
     if (context.runId !== runId || context.caseId !== manifest.caseId)
       throw new Error("Job context does not match the run and case");
     const environment = await executor.environment(manifest);
+    // Fast cases keep their original identity. Deep settings are part of it, so a resume with other
+    // settings is refused rather than mixed into the saved observations.
+    const deep: DeepPolicy | undefined =
+      context.policy?.mode === "deep" ? context.policy : undefined;
     const fingerprint = createHash("sha256")
-      .update(JSON.stringify({ version: 1, runId, manifest, environment }))
+      .update(
+        JSON.stringify({
+          version: 1,
+          runId,
+          manifest,
+          environment,
+          ...(deep ? { deep: { maxRevisions: deep.maxRevisions, budgetMs: deep.budgetMs } } : {}),
+        }),
+      )
       .digest("hex");
     const cases = join(options.stateDir, "investigations", runId);
     const journal = openJournal(cases, manifest.caseId, fingerprint);
     // Safe to remove: the lock is held, so any history here belongs to a dead process.
     const dir = join(cases, manifest.caseId, "history.git");
     try {
-      const ledger = new Ledger({ manifest, executor, environment, context, journal });
+      const ledger = new Ledger({
+        manifest,
+        executor,
+        environment,
+        context,
+        journal,
+        ...(deep ? { limits: { maxRevisions: deep.maxRevisions, budgetMs: deep.budgetMs } } : {}),
+      });
       await executor.reapOrphans?.(runId);
       await rm(dir, { recursive: true, force: true });
       let history: History;
@@ -102,7 +127,7 @@ export async function createEngine(options: EngineOptions): Promise<Engine> {
         throw error;
       }
       open.set(manifest.caseId, history);
-      return await work(manifest, history, ledger);
+      return await work(manifest, history, ledger, deep);
     } catch (error) {
       // Cancelling also interrupts Git, which reports it in its own way.
       throw context.signal.aborted ? new InvestigationStopped("cancelled") : error;
@@ -116,7 +141,8 @@ export async function createEngine(options: EngineOptions): Promise<Engine> {
   const investigate = (item: RegressionCase) =>
     withCase<Investigation>(
       item,
-      (manifest, history, ledger) => bisect({ runId, manifest, history, ledger }),
+      (manifest, history, ledger, deep) =>
+        bisect({ runId, manifest, history, ledger, ...(deep ? { deep } : {}) }),
       ({ caseId, good, bad }, error) => ({
         reason: error.message,
         result: InvestigationResult.parse({

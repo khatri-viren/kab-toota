@@ -22,14 +22,18 @@ export async function checkEndpoints(
     for (let trial = 1; trial <= ENDPOINT_TRIALS; trial++)
       runs.push(await ledger.observe(commit, trial));
     const [first] = runs;
-    if (runs.some((run) => run.kind !== first.kind))
+    // Only usable results can contradict each other. A timeout or other skip says the commit could
+    // not be judged, not that the failure comes and goes.
+    const judged = new Set(runs.map((run) => run.result).filter((result) => result !== "skip"));
+    if (judged.size > 1)
       return stop("flaky", `The known-${name} commit gave different results: ${describe(runs)}`);
-    if (first.result === expected) continue;
-    if (first.result !== "skip")
+    if (runs.every((run) => run.result === expected)) continue;
+    if (judged.size === 1 && !runs.some((run) => run.result === "skip"))
       return stop("invalid", `The known-${name} commit is ${first.result}: ${first.reason}`);
+    // Anything short of two matching results cannot confirm the endpoint.
     return stop(
-      first.kind === "unrelated_failure" ? "invalid" : "untestable",
-      `The known-${name} commit could not be judged: ${first.reason}`,
+      runs.every((run) => run.kind === "unrelated_failure") ? "invalid" : "untestable",
+      `The known-${name} commit could not be judged: ${describe(runs)}`,
     );
   }
   return { reproducible: true };

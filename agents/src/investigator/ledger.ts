@@ -39,14 +39,28 @@ const Snapshot = z.strictObject({
   bisectLog: z.string().nullable(),
 });
 
-/** Work stopped before a verdict. Saved observations stay valid and a resume continues. */
+/**
+ * Work stopped before a verdict. Saved observations stay valid and a resume continues.
+ * Every limit reports `why: "deadline"`; `limit` says which one: the case deadline, the local deep
+ * budget or the deep revision cap.
+ */
 export class InvestigationStopped extends Error {
   readonly why: "cancelled" | "deadline";
+  readonly limit: "case" | "budget" | "revisions";
 
-  constructor(why: "cancelled" | "deadline") {
-    super(why === "cancelled" ? "Investigation cancelled" : "Case time budget exhausted");
+  constructor(why: "cancelled" | "deadline", limit: "case" | "budget" | "revisions" = "case") {
+    super(
+      why === "cancelled"
+        ? "Investigation cancelled"
+        : limit === "budget"
+          ? "Deep investigation time budget exhausted"
+          : limit === "revisions"
+            ? "Deep investigation revision cap reached"
+            : "Case time budget exhausted",
+    );
     this.name = "InvestigationStopped";
     this.why = why;
+    this.limit = limit;
   }
 }
 
@@ -96,21 +110,42 @@ export interface LedgerOptions {
   environment: string;
   context: JobContext;
   journal: Pick<Journal, "read" | "commit">;
+  /** Deep investigations only. Fast ledgers are unlimited apart from the case deadline. */
+  limits?: { maxRevisions: number; budgetMs: number };
+  /** Clock for durations and budgets. Tests inject one. */
+  now?: () => number;
 }
 
 export class Ledger {
   readonly #options: LedgerOptions;
   readonly #observations: Observation[];
   #bisectLog: string | null;
+  readonly #now: () => number;
+  /** Local budget end for this process, from what earlier runs already spent. */
+  readonly #localDeadlineMs: number;
 
   constructor(options: LedgerOptions) {
     this.#options = options;
+    this.#now = options.now ?? (() => Date.now());
     const saved = options.journal.read();
     const snapshot = saved === undefined ? undefined : Snapshot.parse(saved);
     this.#observations = snapshot?.observations ?? [];
     this.#bisectLog = snapshot?.bisectLog ?? null;
     const keys = this.#observations.map((o) => `${o.commit}:${o.trial}`);
     if (new Set(keys).size !== keys.length) throw new Error("Saved ledger repeats an observation");
+    this.#localDeadlineMs = options.limits
+      ? this.#now() + Math.max(0, options.limits.budgetMs - this.spentMs)
+      : Number.POSITIVE_INFINITY;
+  }
+
+  /** Testing time saved so far. It excludes downtime between restarts. */
+  get spentMs(): number {
+    return this.#observations.reduce((total, o) => total + o.durationMs, 0);
+  }
+
+  /** Distinct revisions with at least one saved observation. */
+  get revisions(): number {
+    return new Set(this.#observations.map((o) => o.commit)).size;
   }
 
   get all(): readonly Observation[] {
@@ -136,9 +171,9 @@ export class Ledger {
     if (saved) return saved;
 
     const { manifest, executor, context } = this.#options;
-    this.#checkBudget();
+    this.#checkBudget(commit);
     context.progress(`Testing ${commit.slice(0, 12)}, run ${trial}`);
-    const started = Date.now();
+    const started = this.#now();
     const evidenceRefs: string[] = [];
     let outcome: Classified | undefined;
     try {
@@ -157,7 +192,7 @@ export class Ledger {
       commit,
       trial,
       ...outcome,
-      durationMs: Date.now() - started,
+      durationMs: this.#now() - started,
       evidenceRefs,
     });
     this.#observations.push(observation);
@@ -173,16 +208,23 @@ export class Ledger {
   ): Promise<Classified | undefined> {
     const { manifest, executor, context, environment } = this.#options;
     const job = { manifest, operation, commit };
-    const result = await executor.execute(job, context).catch((error: unknown) => {
+    // A job never outlives the local budget, which is itself inside the case deadline.
+    const limited =
+      this.#localDeadlineMs < context.deadlineMs
+        ? { ...context, deadlineMs: this.#localDeadlineMs }
+        : context;
+    const result = await executor.execute(job, limited).catch((error: unknown) => {
       // One retry, and only when the job never ran.
       if (!(error instanceof SandboxError) || !error.retryable) throw error;
       this.#checkBudget();
-      return executor.execute(job, context);
+      return executor.execute(job, limited);
     });
     if (result.cancelled) throw new InvestigationStopped("cancelled");
-    // Running out of case time says nothing about the commit, unlike its own timeout.
-    if (result.timedOut && Date.now() >= context.deadlineMs)
+    // Running out of case or budget time says nothing about the commit, unlike its own timeout.
+    if (result.timedOut && this.#now() >= context.deadlineMs)
       throw new InvestigationStopped("deadline");
+    if (result.timedOut && this.#now() >= this.#localDeadlineMs)
+      throw new InvestigationStopped("deadline", "budget");
 
     const [ref] = result.evidenceRefs;
     if (ref === undefined) throw new Error(`Missing evidence for ${operation}`);
@@ -200,10 +242,20 @@ export class Ledger {
     return classify(evidence, manifest.failureSignature);
   }
 
-  #checkBudget(): void {
+  /** `commit` is given when a first observation of it is about to be made. */
+  #checkBudget(commit?: string): void {
     const { signal, deadlineMs } = this.#options.context;
     if (signal.aborted) throw new InvestigationStopped("cancelled");
-    if (Date.now() >= deadlineMs) throw new InvestigationStopped("deadline");
+    if (this.#now() >= deadlineMs) throw new InvestigationStopped("deadline");
+    const { limits } = this.#options;
+    if (!limits) return;
+    if (this.#now() >= this.#localDeadlineMs) throw new InvestigationStopped("deadline", "budget");
+    if (
+      commit !== undefined &&
+      this.of(commit).length === 0 &&
+      this.revisions >= limits.maxRevisions
+    )
+      throw new InvestigationStopped("deadline", "revisions");
   }
 
   #save(): void {

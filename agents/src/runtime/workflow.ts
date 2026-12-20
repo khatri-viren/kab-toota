@@ -3,6 +3,7 @@ import { renameSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { z } from "zod";
 import {
+  InvestigationPolicy,
   InvestigationResult,
   id,
   type JobContext,
@@ -72,6 +73,12 @@ export interface DemoOptions {
   resume: boolean;
   stopAfter?: Stage;
   workers: DemoWorkers;
+  /**
+   * Investigation policy of each case, asked once for every queue and reserve case at start.
+   * Absent or `fast` is the default. Only deep policies join the run's identity, so a resume must
+   * present the same ones.
+   */
+  investigationPolicy?: (item: RegressionCase) => InvestigationPolicy;
 }
 
 function exportEvents(dir: string, events: RunEvent[]) {
@@ -173,12 +180,25 @@ async function runWorkflow(
     .nonnegative()
     .parse(options.targetMs ?? 0);
   const driver = "driver" in options && options.driver ? options.driver : fixtureDriver;
+  const policies = new Map<string, InvestigationPolicy>();
+  for (const item of [...queue.primary, ...queue.reserve]) {
+    const policy = InvestigationPolicy.parse(
+      options.investigationPolicy?.(item) ?? { mode: "fast" },
+    );
+    if (policy.mode === "deep" && synthetic)
+      throw new Error("Deep investigation is not available for demo runs");
+    policies.set(item.caseId, policy);
+  }
+  const deepPolicies = [...policies]
+    .flatMap(([caseId, policy]) => (policy.mode === "deep" ? [{ caseId, ...policy }] : []))
+    .sort((a, b) => (a.caseId < b.caseId ? -1 : 1));
   const fingerprint = createHash("sha256")
     .update(
       JSON.stringify({
         version: 3,
         verifier: live?.servicesId ?? null,
         diagnosisOnly: live?.diagnosisOnly,
+        ...(deepPolicies.length ? { investigation: deepPolicies } : {}),
         ...(live?.binding ? { binding: live.binding } : {}),
         executionSha,
         queue,
@@ -317,6 +337,7 @@ async function runWorkflow(
         caseId,
         deadlineMs,
         signal: options.signal ?? new AbortController().signal,
+        ...(policies.get(caseId)?.mode === "deep" ? { policy: policies.get(caseId) } : {}),
         progress(summary) {
           // Do not project arbitrary repository output or worker text into public events.
           if (
@@ -418,6 +439,14 @@ async function runWorkflow(
               !result.probes.some((p) => p.commit === result.parent && p.result === "good"))
           )
             throw new Error("Missing boundary proof");
+          // A deep result may not name a culprit that its own history contradicts.
+          if (
+            result.verdict === "identified" &&
+            result.history &&
+            (result.history.transitions.filter((t) => t.direction === "break").length !== 1 ||
+              result.history.transitions.some((t) => t.direction === "fix"))
+          )
+            throw new Error("Contradictory history cannot be identified");
           current.investigation = result;
         }),
         ...repair(1),

@@ -75,7 +75,14 @@ describe("checkEndpoints", () => {
     ["the sandbox rejects the commit", at(bad, "setup"), "untestable"],
     ["the good commit passes once", at(good, "pass", "fail"), "flaky"],
     ["the bad commit fails once", at(bad, "fail", "pass"), "flaky"],
-    ["one run times out", at(bad, "fail", "timeout"), "flaky"],
+    // A timeout or other skip says the commit could not be judged, not that results contradict.
+    ["one bad run times out", at(bad, "fail", "timeout"), "untestable"],
+    ["one good run times out", at(good, "pass", "timeout"), "untestable"],
+    ["a timeout comes first", at(bad, "timeout", "fail"), "untestable"],
+    ["the good commit builds once", at(good, "pass", "build"), "untestable"],
+    ["the bad failure is unrelated once", at(bad, "fail", "unrelated"), "untestable"],
+    ["different skips repeat", at(good, "build", "timeout"), "untestable"],
+    ["a usable pass contradicts the expected failure", at(bad, "pass", "fail"), "flaky"],
   ])("stops when %s", async (_name, script, verdict) => {
     expect(await check(script).check).toMatchObject({ reproducible: false, verdict });
   });

@@ -1,4 +1,5 @@
 import {
+  type HistoryCoverage,
   InvestigationResult,
   MorningReport,
   PatchProposal,
@@ -22,8 +23,40 @@ const actions = {
   unverified: "Obtain missing test or target analysis evidence before review.",
   not_attempted: "Resolve investigation or generation blockers before retrying.",
 };
+const historyBlockedAction =
+  "No repair was attempted: the history is contradictory or could not be fully judged. Review the transitions and untested gaps, then narrow the interval or raise the deep limits.";
 const diagnosisOnlyAction =
   "Diagnosis only: the regression boundary is identified, but no repair or verification was completed, so there is no reviewable patch. Generate a repair and run verification next.";
+
+const stopNotes = {
+  revision_cap: "Deep investigation stopped at its revision cap.",
+  time_budget: "Deep investigation stopped at its time budget.",
+  case_deadline: "Deep investigation stopped at the case deadline.",
+};
+
+/** Counts only. Coverage is never described as complete unless every revision was judged. */
+function historyRisks(history: HistoryCoverage): string[] {
+  const risks: string[] = [];
+  if (history.stopped in stopNotes)
+    risks.push(stopNotes[history.stopped as keyof typeof stopNotes]);
+  if (!history.exhaustive)
+    risks.push(
+      `History coverage is partial: ${history.tested} of ${history.revisions} revisions tested, ${history.untested} untested.`,
+    );
+  if (history.skipped + history.errored > 0)
+    risks.push(
+      `${history.skipped + history.errored} revisions could not be judged (skipped or errored).`,
+    );
+  const breaks = history.transitions.filter((t) => t.direction === "break").length;
+  if (breaks > 1 || history.transitions.length > breaks)
+    risks.push("Contradictory history: the failure appears in more than one interval.");
+  const uncertain = history.transitions.filter((t) => !t.adjacent).length;
+  if (uncertain > 0)
+    risks.push(
+      `${uncertain} transitions are not between adjacent revisions: the exact commit is uncertain.`,
+    );
+  return risks;
+}
 
 function safeSkipReason(
   reason: string,
@@ -100,6 +133,8 @@ export function describeCase(
   const risks: string[] = [];
   if (synthetic) risks.push("Synthetic data only. No real tests or target analysis.");
   if (investigation?.verdict !== "identified") risks.push("No confirmed regression boundary.");
+  const history = investigation?.history;
+  if (history) risks.push(...historyRisks(history));
   if (verification?.baseline === "fail")
     risks.push("The original suite had pre-existing failures.");
   if (proposal && !scan) {
@@ -129,7 +164,9 @@ export function describeCase(
       ? "Run a real investigation before review."
       : diagnosisOnly
         ? diagnosisOnlyAction
-        : actions[decision],
+        : investigation?.history && investigation.verdict !== "identified"
+          ? historyBlockedAction
+          : actions[decision],
     evidenceRefs: [
       ...new Set([...(investigation?.evidenceRefs ?? []), ...(verification?.evidenceRefs ?? [])]),
     ],
@@ -145,6 +182,7 @@ export function describeCase(
           return { commit, result, skipReason: safeSkipReason(reason) };
         }) ?? [],
       investigationMs: investigation?.durationMs ?? null,
+      ...(investigation?.history ? { history: investigation.history } : {}),
       patch: proposal && {
         attempt: proposal.attempt,
         test: proposal.test,
