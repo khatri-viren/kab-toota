@@ -59,6 +59,21 @@ npm start -- live mustache-queue-01 mustache-indented-partial-lambda --reserve u
 
 `--target-minutes` is the window for selecting queued cases, not a hard total-run deadline; a selected reserve case is allowed to finish after the window. Each active case has a 90-minute deadline, and an expired investigation may be unresolved. SIGINT/SIGTERM requests cancellation and cleanup. Wait for the process to exit before resuming. If state is corrupt, inputs/fingerprint changed, or another process holds the journal lock, stop and inspect private state rather than deleting it or starting over with that ID. A new ID starts a new run, not a continuation.
 
+### Verified repair (opt-in, live)
+
+`--repair` adds the Fixer, Verifier and optional target scan to the same command. It makes real Tirion calls with the named model (one fresh, empty, read-only ask workspace per call) and, with the Sonar flags, uploads each verified candidate to that SonarCloud project:
+
+```sh
+npm start -- live mustache-repair-01 mustache-indented-partial-lambda --repair --profile claude-plan --model claude-opus-5 --budget 2000000 --approve-source mustache-indented-partial-lambda --sonar-project khatri-viren_kab-toota-mustache --sonar-organization khatri-viren
+```
+
+- `--model` must be allowlisted for `--profile` (`claude-plan`: `claude-opus-5`, `claude-opus-5-5`, `claude-sonnet-5-5`; `chatgpt`: `gpt-6-luna`). Calls time out after 900 seconds.
+- `--budget <micros>` sets the run, case and Tirion limits; each call reserves half. Subscription usage is never settled (unknown cost), so the reservation stays outstanding. It is not a billing cap.
+- Only cases named by `--approve-source` with a reviewed `cases/<caseId>/repair.json` (`source`, `test`, `testCommand`, `failureSignature`) are repaired. Other queued cases are still investigated and reach the Scribe without a model call.
+- The Sonar flags need `SONAR_TOKEN` in the environment or the git-ignored root `.env`. The product project is refused. The project's New Code must be "Previous version": a baseline of `bad` is analysed once before the first candidate. Without the Sonar flags every case ends `unverified` at best.
+- Scans run in `sonarsource/sonar-scanner-cli`, pinned by digest, which must already be pulled. Intents and receipts are kept under `agents/state/sonar/scans/`. An intent without a receipt is never uploaded again; inspect it by hand.
+- Resume with exactly the same flags plus `--resume`; other repair or scan settings fail the fingerprint check.
+
 The private journal and event export are under `agents/state/live/<runId>/` (`journal.json`, `events.jsonl`); reports are `agents/state/live/<runId>/reports/<runId>.json` and `.md`. Keep these local and review/sanitize before sharing. After a report exists, the read-only audit command is:
 
 ```sh

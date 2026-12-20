@@ -29,6 +29,13 @@ export const RepairConfig = z
       .min(1)
       .max(64)
       .refine((command) => command.includes("{test}"), "testCommand needs a {test} element"),
+    /** What a failing red run of `testCommand` must print; required by the live verified CLI. */
+    failureSignature: z
+      .string()
+      .min(1)
+      .max(512)
+      .refine((text) => text.trim() === text, "failureSignature must be trimmed")
+      .optional(),
   })
   .refine((config) => config.source !== config.test, "source and test must differ");
 export type RepairConfig = z.infer<typeof RepairConfig>;
