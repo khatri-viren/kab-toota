@@ -64,7 +64,12 @@ function addCase(caseId: string, list: Outcome[]) {
   execFileSync("git", ["clone", "--bare", "--quiet", source, mirror], {
     env: { PATH: process.env.PATH, GIT_CONFIG_GLOBAL: "/dev/null", GIT_CONFIG_NOSYSTEM: "1" },
   });
-  const manifest = { ...manifestFor(commits), caseId, repository: "test-adapter" };
+  const manifest = {
+    ...manifestFor(commits),
+    caseId,
+    repository: "test-adapter",
+    timeoutMs: 30_000,
+  };
   writeFileSync(join(casesDir, `${caseId}.json`), JSON.stringify(manifest));
   for (const [i, outcome] of list.entries()) byCommit.set(commits[i], outcome);
   manifests.set(caseId, manifest);

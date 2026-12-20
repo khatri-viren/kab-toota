@@ -73,7 +73,12 @@ function setup() {
     rmSync(source, { recursive: true, force: true });
     mirrors.set(caseId, mirror);
     for (const [i, outcome] of list.entries()) byCommit.set(commits[i], outcome);
-    const manifest = { ...manifestFor(commits), caseId, repository: "test-adapter" };
+    const manifest = {
+      ...manifestFor(commits),
+      caseId,
+      repository: "test-adapter",
+      timeoutMs: 30_000,
+    };
     writeFileSync(join(casesDir, `${caseId}.json`), JSON.stringify(manifest));
     mkdirSync(join(casesDir, caseId));
     writeFileSync(join(casesDir, caseId, "repro.mjs"), "// repro\n");
