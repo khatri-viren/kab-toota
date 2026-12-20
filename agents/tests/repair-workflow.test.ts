@@ -80,6 +80,19 @@ it("retries one transient failure only after known accounting", async () => {
   expect(JSON.stringify(snapshot())).not.toContain("sensitive");
 });
 
+it("keeps going after an estimated call, and never reports the estimate as spend", async () => {
+  vi.mocked(driver.invoke).mockImplementationOnce(async (prompt, signal) => ({
+    ...(await fixtureDriver.invoke(prompt, signal)),
+    actualMicros: 1,
+    estimated: true,
+  }));
+  const result = await runDemo(options);
+  expect(snapshot().budget.calls).toMatchObject([{ actualMicros: 1, estimated: true }]);
+  expect(result?.costMicros).toBeNull();
+  expect(result?.cases[0].risks).not.toContain("usage_unresolved");
+  expect(JSON.stringify(snapshot().events)).toContain("run spend (micros): 1 (estimated)");
+});
+
 it("never retries a disconnect with unknown usage", async () => {
   vi.mocked(driver.invoke).mockResolvedValue({ result: transient, actualMicros: null });
   expect((await runDemo(options))?.costMicros).toBeNull();

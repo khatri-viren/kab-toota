@@ -231,7 +231,8 @@ describe("openHistory rejections", () => {
     const { c0: good, c1: bad } = source.ids;
     const { signal } = controller;
     const pending = openHistory({ source: source.dir, good, bad, dir, signal });
-    setTimeout(() => controller.abort(new Error("stopped")), 15);
+    // Abort at once, not after a delay: a fast machine can finish before any timer fires.
+    controller.abort(new Error("stopped"));
     await expect(pending).rejects.toThrow("stopped");
     expect(fs.existsSync(dir)).toBe(false);
   });

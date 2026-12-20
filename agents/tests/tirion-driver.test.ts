@@ -321,6 +321,35 @@ describe("invoke", () => {
     expect(h.calls).toHaveLength(1);
   });
 
+  it("records the opted-in estimate for any call that reached the client, and only then", async () => {
+    const unproven = make({ client: fakeClient(okResult(undefined)).client, estimateMicros: 50 });
+    expect(await unproven.invoke("p", signal())).toMatchObject({
+      actualMicros: 50,
+      estimated: true,
+    });
+    const proven = make({ client: fakeClient(okResult()).client, estimateMicros: 50 });
+    expect(await proven.invoke("p", signal())).toEqual({ result: okResult(), actualMicros: 7 });
+    const thrown = make({
+      client: async () => {
+        throw new Error("x");
+      },
+      accounting: () => null,
+      estimateMicros: 50,
+    });
+    expect(await thrown.invoke("p", signal())).toMatchObject({
+      result: { ok: false, kind: "spawn_error" },
+      actualMicros: 50,
+      estimated: true,
+    });
+    // The client never ran: nothing was used, nothing is estimated.
+    writeFileSync(join(dir, "x.txt"), "target data");
+    const blocked = make({ client: fakeClient(okResult()).client, estimateMicros: 50 });
+    expect(await blocked.invoke("p", signal())).toMatchObject({ actualMicros: null });
+    for (const estimateMicros of [0, -1, 1.5, 201, Number.NaN]) {
+      expect(() => make({ estimateMicros }), String(estimateMicros)).toThrow(TirionDriverError);
+    }
+  });
+
   it("refuses overlapping calls", async () => {
     let release!: () => void;
     const gate = new Promise<void>((resolve) => {

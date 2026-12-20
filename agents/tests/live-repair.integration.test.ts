@@ -86,13 +86,26 @@ function driverFor(): RepairDriver & { invoke: ReturnType<typeof vi.fn> } {
       providerMicros: { tirion: 10, omega: 0 },
     },
     maxMicros: 1,
-    invoke: vi.fn(async () => ({
+    invoke: vi.fn(async (prompt: string) => ({
       result: {
         ok: true as const,
         durationMs: 0,
         text: JSON.stringify({
-          source: "export const calc = () => 42;\n",
-          test: `${TEST_BODY}if (calc() !== 42) throw new Error("expected 42");\n`,
+          // The files come last in the prompt, after the culprit's diff.
+          source: [
+            {
+              find: [...prompt.matchAll(/export const calc = \(\) => \d+; \/\/ [\w-]+/g)].at(
+                -1,
+              )?.[0],
+              replace: "export const calc = () => 42;",
+            },
+          ],
+          test: [
+            {
+              find: "calc();\n",
+              replace: 'calc();\nif (calc() !== 42) throw new Error("expected 42");\n',
+            },
+          ],
         }),
       },
       actualMicros: 0,
@@ -194,6 +207,9 @@ describe("verified live run", () => {
     // The bytes at `bad`, from the mirror, and no later history.
     expect(prompt).toContain("export const calc = () => 7; // clear");
     expect(prompt).not.toContain(LATER);
+    // The culprit's own change, parent to culprit, is the model's view of what broke.
+    expect(prompt).toContain('"introducingChange": "diff --git a/src/calc.js b/src/calc.js');
+    expect(prompt).toContain("+export const calc = () => 5; // clear");
     expect(services.execute).toHaveBeenCalledTimes(5);
     expect(savedReport()).toEqual(report);
   }, 60_000);

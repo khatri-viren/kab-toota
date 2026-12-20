@@ -15,7 +15,7 @@ import {
 } from "../../../contracts/index.js";
 import { writeReport } from "../reporting/index.js";
 import { describeCase, reconcile } from "../scribe/index.js";
-import { BudgetState, emptyBudget, spentMicros } from "./budget.js";
+import { BudgetState, emptyBudget, spendLabel, spentMicros } from "./budget.js";
 import { fixtureDriver } from "./fixtures.js";
 import { openJournal } from "./journal.js";
 import { runSteps } from "./omega.js";
@@ -234,7 +234,7 @@ async function runWorkflow(
           summary:
             progress ??
             (repair
-              ? `${label}repair ${repair.status}; run spend (micros): ${spentMicros(current.budget) ?? "unknown"}`
+              ? `${label}repair ${repair.status}; run spend (micros): ${spendLabel(current.budget)}`
               : `${label}${stage} ${verified?.decision ?? event}`),
           evidenceRefs:
             repair?.status === "proposed"

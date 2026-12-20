@@ -7,7 +7,13 @@ import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest
 import { synthetic } from "../../contracts/fixtures/synthetic.js";
 import type { RegressionCase } from "../../contracts/index.js";
 import { FixerError, repairPrompt } from "../src/fixer/index.js";
-import { LiveFixerError, type LiveFixerErrorCode, loadRepairFiles } from "../src/fixer/live.js";
+import {
+  LiveFixerError,
+  type LiveFixerErrorCode,
+  loadCulpritDiff,
+  loadRepairFiles,
+  readSymptom,
+} from "../src/fixer/live.js";
 
 const ENV = {
   PATH: process.env.PATH,
@@ -110,7 +116,7 @@ beforeAll(() => {
         "mustache.js": MUSTACHE,
         "test/render-test.js": MUSTACHE_TEST,
         "test/helper.js": "export {};\n",
-        "test/link-test.js": { mode: "120000", data: "partial-test.js" },
+        "test/link-test.js": { mode: "120000", data: "render-test.js" },
       },
     },
     {
@@ -574,5 +580,89 @@ describe("loadRepairFiles", () => {
       expect(await pending).toBe(reason);
       expect(fs.readdirSync(scratch)).toEqual([]);
     });
+  });
+});
+
+describe("loadCulpritDiff", () => {
+  const small = () => {
+    const dir = join(tmp, `small-${counter++}.git`);
+    const commits = buildRepository(dir, [
+      { name: "good", files: { "src/lib.js": LIB } },
+      { name: "parent", files: { "README.md": "readme\n" } },
+      { name: "culprit", files: { "src/lib.js": LIB.replace("a - b", "a * b") } },
+      { name: "bad", files: { "README.md": "more\n" } },
+      { name: "later", files: { "src/lib.js": `// ${LATER_MARK}\n` } },
+    ]);
+    const item = manifest({ good: commits.good, bad: commits.bad });
+    return { dir, item, boundary: { culprit: commits.culprit, parent: commits.parent } };
+  };
+
+  it("returns exactly the culprit's change and nothing later", async () => {
+    const { dir, item, boundary } = small();
+    const diff = await loadCulpritDiff(item, dir, boundary, signal());
+    expect(diff).toContain("diff --git a/src/lib.js b/src/lib.js");
+    expect(diff).toContain("-  return a - b;\n+  return a * b;");
+    expect(diff).not.toContain("README");
+    expect(diff).not.toContain(LATER_MARK);
+  });
+
+  it("returns null for oversized, unknown or invalid input instead of failing the repair", async () => {
+    const { dir, item, boundary } = small();
+    // good..bad in the shared mirror adds a 25 KiB file: too large to send.
+    const large = { culprit: ids.bad, parent: ids.good };
+    expect(await loadCulpritDiff(manifest(), mirror, large, signal())).toBeNull();
+    for (const bad of [
+      { culprit: OTHER_COMMIT, parent: boundary.parent },
+      { culprit: "abc", parent: boundary.parent },
+      { culprit: boundary.culprit, parent: "" },
+      null,
+    ]) {
+      expect(await loadCulpritDiff(item, dir, bad as never, signal())).toBeNull();
+    }
+    expect(await loadCulpritDiff(item, join(tmp, "absent.git"), boundary, signal())).toBeNull();
+  });
+
+  it("rejects with the reason of an aborted signal", async () => {
+    const { dir, item, boundary } = small();
+    const controller = new AbortController();
+    const reason = new Error("stop");
+    controller.abort(reason);
+    expect(await rejection(loadCulpritDiff(item, dir, boundary, controller.signal))).toBe(reason);
+  });
+});
+
+describe("readSymptom", () => {
+  const caseDir = (files: Record<string, string>) => {
+    const dir = join(tmp, `case-${counter++}`);
+    fs.mkdirSync(dir);
+    for (const [name, text] of Object.entries(files)) fs.writeFileSync(join(dir, name), text);
+    return dir;
+  };
+
+  it("returns the repro's leading comment block", async () => {
+    const dir = caseDir({
+      "repro.mjs":
+        "#!/usr/bin/env node\n// Symptom: adding subtracts.\n// Expected: 1 + 1 is 2.\nimport x from 'y';\n// later\n",
+    });
+    expect(await readSymptom(manifest(), dir)).toBe(
+      "Symptom: adding subtracts.\nExpected: 1 + 1 is 2.",
+    );
+  });
+
+  it("returns null without a single safe /case file with a comment", async () => {
+    const dir = caseDir({ "repro.mjs": "import x from 'y';\n", "note.mjs": "// hi\n" });
+    fs.symlinkSync(join(dir, "note.mjs"), join(dir, "link.mjs"));
+    expect(await readSymptom(manifest(), dir)).toBeNull();
+    expect(await readSymptom(manifest(), undefined)).toBeNull();
+    for (const repro of [
+      ["node", "run.js"],
+      ["node", "/case/missing.mjs"],
+      ["node", "/case/link.mjs"],
+      ["node", "/case/../note.mjs"],
+      ["node", "/case/note.mjs", "/case/repro.mjs"],
+    ]) {
+      expect(await readSymptom(manifest({ repro }), dir)).toBeNull();
+    }
+    expect(await readSymptom(manifest({ repro: ["node", "/case/note.mjs"] }), dir)).toBe("hi");
   });
 });

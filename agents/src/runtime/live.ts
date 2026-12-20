@@ -12,7 +12,7 @@ import {
 import { caseFilesDir, loadCase } from "../evaluation/cases.js";
 import { createDockerExecutor } from "../execution/executor.js";
 import type { RepairInput } from "../fixer/index.js";
-import { LiveFixerError, loadRepairFiles } from "../fixer/live.js";
+import { LiveFixerError, loadCulpritDiff, loadRepairFiles, readSymptom } from "../fixer/live.js";
 import { approvedRepairPath } from "../fixer/paths.js";
 import { git } from "../git/command.js";
 import { createEngine, type EngineOptions } from "../investigator/engine.js";
@@ -149,6 +149,13 @@ export interface LiveVerifiedEnvironment extends LiveEnvironment {
   mirror?: (item: RegressionCase) => string;
   /** Replaces the B1 reader (`loadRepairFiles`) in offline tests only. */
   loadFiles?: typeof loadRepairFiles;
+  /** Replaces the optional repair context reader (symptom note and culprit diff) in tests only. */
+  loadContext?: (
+    item: RegressionCase,
+    repository: string,
+    investigation: InvestigationResult,
+    signal: AbortSignal,
+  ) => Promise<RepairInput["context"]>;
   /** Where JSON and Markdown reports go. Defaults to `<stateDir>/<runId>/reports`. */
   reportsDir?: string;
 }
@@ -197,6 +204,28 @@ const CASE_INPUT_ERRORS: ReadonlySet<string> = new Set([
   "invalid_content",
   "bad_history",
 ]);
+
+/** The reviewed repro's symptom note and the culprit's diff. Both are optional context. */
+async function repairContext(
+  casesDir: string,
+  item: RegressionCase,
+  repository: string,
+  investigation: InvestigationResult,
+  signal: AbortSignal,
+): Promise<RepairInput["context"]> {
+  let caseDir: string | undefined;
+  try {
+    caseDir = caseFilesDir(casesDir, item.caseId);
+  } catch {
+    caseDir = undefined;
+  }
+  const { culprit, parent } = investigation;
+  const [symptom, culpritDiff] = await Promise.all([
+    readSymptom(item, caseDir),
+    culprit && parent ? loadCulpritDiff(item, repository, { culprit, parent }, signal) : null,
+  ]);
+  return { symptom, culpritDiff };
+}
 
 function failedRepair(investigation: InvestigationResult, attempt: number): PatchProposal {
   const { runId, caseId, bad } = investigation;
@@ -308,6 +337,11 @@ export async function runLiveVerified(
         });
   const mirror = environment.mirror ?? mirrorPath;
   const loadFiles = environment.loadFiles ?? loadRepairFiles;
+  const casesDir = environment.casesDir ?? resolve("cases");
+  const loadContext =
+    environment.loadContext ??
+    ((item, repository, investigation, signal) =>
+      repairContext(casesDir, item, repository, investigation, signal));
   const bound: VerificationServices = {
     // Services pass through intact, including an optional `submit`: supplying it is the caller's
     // explicit opt-in. Only `plan` is wrapped, to pin the approved repair files.
@@ -327,14 +361,10 @@ export async function runLiveVerified(
       throw new Error("Repair requires a proven regression boundary in a queued case");
     }
     if (withoutRepair.has(item.caseId)) return failedRepair(investigation, attempt);
+    const signal = context.signal ?? new AbortController().signal;
     let files: Pick<RepairInput, "source" | "test">;
     try {
-      files = await loadFiles(
-        item,
-        mirror(item),
-        approvedFor(item.caseId),
-        context.signal ?? new AbortController().signal,
-      );
+      files = await loadFiles(item, mirror(item), approvedFor(item.caseId), signal);
     } catch (error) {
       // Cancellation, a missing mirror and Git faults propagate, so the operator can repair the
       // environment and resume the same run. Only deterministic input problems fail the case.
@@ -343,7 +373,8 @@ export async function runLiveVerified(
       }
       throw error;
     }
-    return generateRepair({ investigation, attempt, feedback, ...files }, context);
+    const extra = await loadContext(item, mirror(item), investigation, signal);
+    return generateRepair({ investigation, attempt, feedback, ...files, context: extra }, context);
   };
 
   return runWithVerification({

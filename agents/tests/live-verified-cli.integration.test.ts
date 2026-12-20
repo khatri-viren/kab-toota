@@ -102,9 +102,17 @@ function setup() {
       ok: true,
       durationMs: 0,
       usage: { tokens: 1 },
+      // The Fixer's reply format: targeted {find, replace} edits per approved file.
       text: JSON.stringify({
-        source: "export const calc = () => 42;\n",
-        test: `${TEST_BODY}if (calc() !== 42) throw new Error("expected 42");\n`,
+        source: [
+          { find: "export const calc = () => 5;", replace: "export const calc = () => 42;" },
+        ],
+        test: [
+          {
+            find: "calc();\n",
+            replace: 'calc();\nif (calc() !== 42) throw new Error("expected 42");\n',
+          },
+        ],
       }),
     };
   };

@@ -1,16 +1,21 @@
 import { createHash } from "node:crypto";
 import { describe, expect, it } from "vitest";
-import { PatchProposal } from "../../contracts/index.js";
 import { synthetic } from "../../contracts/fixtures/synthetic.js";
-import { MAX_PROMPT_BYTES } from "../src/integrations/tirion/index.js";
+import { PatchProposal } from "../../contracts/index.js";
 import { FixerError, parseRepair, type RepairInput, repairPrompt } from "../src/fixer/index.js";
+import { MAX_PROMPT_BYTES } from "../src/integrations/tirion/index.js";
 
 const sourceText = "export function add(a, b) {\n  return a - b;\n}\n";
 const testText =
   'import { expect, it } from "vitest";\nimport { add } from "../src/add.js";\n\nit("adds", () => {\n  expect(add(1, 1)).toBe(0);\n});\n';
 const fixedSource = "export function add(a, b) {\n  return a + b;\n}\n";
 const fixedTest = testText.replace("toBe(0)", "toBe(2)");
-const answer = (source = fixedSource, test = fixedTest) => JSON.stringify({ source, test });
+type Edit = { find: string; replace: string };
+/** A reply that replaces each whole file through one edit. */
+const answer = (source = fixedSource, test = fixedTest, base = sourceText) =>
+  reply([{ find: base, replace: source }], [{ find: testText, replace: test }]);
+const reply = (source: Edit[] | unknown, test: Edit[] | unknown) =>
+  JSON.stringify({ source, test });
 
 function input(over: Partial<RepairInput> = {}): RepairInput {
   const base = synthetic("run-1").InvestigationResult;
@@ -72,6 +77,45 @@ describe("repairPrompt", () => {
     expect(prompt).toContain("src/add.js");
     expect(prompt).toContain("expected 2, received 0");
     expect(prompt).not.toContain('"verifierFeedback": "');
+    expect(prompt).toContain('"find"');
+    expect(prompt).toContain('"symptom": null');
+    expect(prompt).toContain('"introducingChange": null');
+  });
+  it("includes a clean symptom and culprit diff, and withholds unsafe or oversized ones", () => {
+    const diff = "diff --git a/src/add.js b/src/add.js\n-  return a + b;\n+  return a - b;\n";
+    const prompt = repairPrompt(
+      input({ context: { symptom: "  Adding returns the difference.\n", culpritDiff: diff } }),
+    );
+    expect(prompt).toContain('"symptom": "Adding returns the difference."');
+    expect(prompt).toContain("+  return a - b;");
+    const secret = ["gh", "p_", "a".repeat(30)].join("");
+    for (const context of [
+      { symptom: `uses ${secret}` },
+      { symptom: "x".repeat(1100) },
+      { symptom: "bad \u202e text" },
+      { culpritDiff: diff.replace("\n-", "\r\n-") },
+      { culpritDiff: `${diff}${"+x\n".repeat(6000)}` },
+    ]) {
+      const text = repairPrompt(input({ context }));
+      expect(text).toContain("(withheld)");
+      expect(text).not.toContain(secret);
+      expect(text).not.toContain("+x\n+x");
+    }
+    for (const context of [null, [], { symptom: 5 }, { other: "x" }]) {
+      rejects(() => repairPrompt(input({ context } as never)));
+    }
+  });
+  it("drops the culprit diff rather than refusing when the files fill the prompt", () => {
+    const worst = `${'"\\'.repeat(5)}${'"'.repeat(2)}\n`.repeat(2000).slice(0, 24 * 1024 - 1);
+    const content = `${worst.slice(0, -1)}\n`;
+    const prompt = repairPrompt(
+      input({
+        source: { path: "src/a.js", content },
+        test: { path: "tests/a.test.js", content },
+        context: { symptom: "s".repeat(1000), culpritDiff: '"\\'.repeat(5000) },
+      }),
+    );
+    expect(Buffer.byteLength(prompt)).toBeLessThanOrEqual(MAX_PROMPT_BYTES);
   });
   it("includes actionable feedback on the second attempt and withholds unsafe observations", () => {
     expect(
@@ -156,11 +200,46 @@ describe("parseRepair", () => {
     for (const after of cases) {
       const { proposal, artifacts } = parseRepair(
         input({ source: { path: "src/lines.ts", content: before } }),
-        answer(after),
+        answer(after, fixedTest, before),
       );
       if (proposal.status !== "proposed") throw new Error("expected proposed");
       expect(apply(before, artifacts[proposal.implementation.ref])).toBe(after);
     }
+  });
+  it("applies targeted edits in order and diffs only what they change", () => {
+    const { proposal, artifacts } = parseRepair(
+      input(),
+      reply(
+        [{ find: "  return a - b;\n", replace: "  return a + b;\n" }],
+        [
+          { find: "toBe(0)", replace: "toBe(3)" },
+          { find: "toBe(3)", replace: "toBe(2)" },
+        ],
+      ),
+    );
+    expect(proposal).toEqual(parseRepair(input(), answer()).proposal);
+    if (proposal.status !== "proposed") throw new Error("expected proposed");
+    expect(apply(testText, artifacts[proposal.test.ref])).toBe(fixedTest);
+  });
+  it("rejects edits that are missing, ambiguous, malformed or too many", () => {
+    const ok = [{ find: "toBe(0)", replace: "toBe(2)" }];
+    const source = (edits: unknown) => reply(edits, ok);
+    const bad = [
+      source([]),
+      source("export function add"),
+      source([{ find: "not in the file", replace: "x" }]),
+      source([{ find: "a", replace: "b" }]),
+      source([{ find: "", replace: "x" }]),
+      source([{ find: "a - b", replace: 5 }]),
+      source([{ find: "a - b", replace: "a + b", path: "src/x.js" }]),
+      source([{ find: "a - b" }]),
+      source([null]),
+      source([["a - b", "a + b"]]),
+      source(Array.from({ length: 9 }, () => ({ find: "a - b", replace: "a - b" }))),
+      source([{ find: sourceText, replace: "" }]),
+      source([{ find: "a - b", replace: "a + b\r" }]),
+    ];
+    for (const text of bad) rejects(() => parseRepair(input(), text));
   });
   it("rejects malformed, non-strict or oversized model output", () => {
     const bad = [
@@ -197,22 +276,15 @@ describe("parseRepair", () => {
       `${fixedSource}${"x".repeat(25 * 1024)}\n`,
       `${fixedSource}${"\n".repeat(2100)}`,
     ];
-    for (const source of unsafe) {
-      rejects(() => parseRepair(input(), JSON.stringify({ source, test: fixedTest })));
-    }
-    rejects(() =>
-      parseRepair(input(), JSON.stringify({ source: fixedSource, test: `${fixedTest}${secret}` })),
-    );
+    for (const source of unsafe) rejects(() => parseRepair(input(), answer(source)));
+    rejects(() => parseRepair(input(), answer(fixedSource, `${fixedTest}${secret}`)));
   });
   it("never echoes input, model output or secrets in errors", () => {
     const secret = ["gh", "p_", "a".repeat(30)].join("");
     const attempts: Array<() => unknown> = [
       () => parseRepair(input(), `{"source": "${secret}", broken`),
-      () =>
-        parseRepair(
-          input(),
-          JSON.stringify({ source: `${fixedSource}// ${secret}\n`, test: fixedTest }),
-        ),
+      () => parseRepair(input(), answer(`${fixedSource}// ${secret}\n`)),
+      () => parseRepair(input(), reply([{ find: secret, replace: "x" }], [])),
       () => parseRepair(input({ attempt: 2, feedback: `fix it ${secret}` }), answer()),
       () => repairPrompt(input({ source: { path: `src/${secret}/../x.js`, content: sourceText } })),
       () =>

@@ -8,7 +8,7 @@
  * shell, no transport). No working checkout is touched and no manifest command is ever read.
  * Errors carry fixed messages and never echo paths, mirror locations or Git output.
  */
-import { mkdtemp, realpath, rm } from "node:fs/promises";
+import { lstat, mkdtemp, readFile, realpath, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { RegressionCase } from "../../../contracts/index.js";
@@ -50,6 +50,10 @@ export class LiveFixerError extends Error {
 
 /** Same ceiling the fixer enforces on each file. */
 const MAX_FILE_BYTES = 24 * 1024;
+/** Same ceiling the fixer enforces on the culprit's diff. */
+const MAX_CULPRIT_DIFF_BYTES = 16 * 1024;
+const MAX_REPRO_BYTES = 64 * 1024;
+const SHA = /^[a-f0-9]{40}$/;
 /** Regular, non-executable file. Symlinks (120000), submodules (160000) and trees never qualify. */
 const REGULAR_MODE = "100644";
 
@@ -202,5 +206,94 @@ export async function loadRepairFiles(
     throw new LiveFixerError("git_failed");
   } finally {
     await rm(scratch, { recursive: true, force: true });
+  }
+}
+
+/**
+ * The diff of the commit that introduced the regression (`parent` to `culprit`), read from the same
+ * restricted history as the repair files: no mirror config, external diff drivers or text
+ * conversion. Optional context, so it returns null when it is too large or cannot be read. Aborting
+ * rejects with the signal's reason.
+ */
+export async function loadCulpritDiff(
+  manifest: RegressionCase,
+  repository: string,
+  boundary: { culprit: string; parent: string },
+  signal: AbortSignal,
+): Promise<string | null> {
+  signal.throwIfAborted();
+  const parsed = RegressionCase.safeParse(manifest);
+  const { culprit, parent } = boundary ?? {};
+  if (
+    !parsed.success ||
+    typeof repository !== "string" ||
+    repository === "" ||
+    repository.includes("\0") ||
+    typeof culprit !== "string" ||
+    typeof parent !== "string" ||
+    !SHA.test(culprit) ||
+    !SHA.test(parent)
+  ) {
+    return null;
+  }
+  let scratch: string | undefined;
+  try {
+    await requireBareMirror(repository, signal);
+    scratch = await mkdtemp(join(tmpdir(), "kab-culprit-"));
+    const { good, bad } = parsed.data;
+    const history = await openHistory({
+      source: repository,
+      good,
+      bad,
+      dir: join(scratch, "h"),
+      signal,
+    });
+    const args = ["diff", "--no-ext-diff", "--no-textconv", "--no-color", "--no-renames"];
+    const { stdout } = await git([...args, parent, culprit, "--"], {
+      cwd: history.dir,
+      env: { GIT_DIR: history.dir },
+      signal,
+    });
+    if (stdout === "" || Buffer.byteLength(stdout, "utf8") > MAX_CULPRIT_DIFF_BYTES) return null;
+    return stdout;
+  } catch (error) {
+    if (signal.aborted) throw error;
+    return null;
+  } finally {
+    if (scratch) await rm(scratch, { recursive: true, force: true });
+  }
+}
+
+/**
+ * The leading comment block of the case's reviewed external repro file (the manifest's `/case/<file>`
+ * argument), as a plain symptom note for the model. Returns null when there is none.
+ */
+export async function readSymptom(
+  manifest: RegressionCase,
+  caseDir: string | undefined,
+): Promise<string | null> {
+  const parsed = RegressionCase.safeParse(manifest);
+  if (!parsed.success || typeof caseDir !== "string" || caseDir === "") return null;
+  const names = parsed.data.repro
+    .filter((arg) => arg.startsWith("/case/"))
+    .map((arg) => arg.slice("/case/".length));
+  const name = names[0];
+  if (names.length !== 1 || !name || !/^[A-Za-z0-9_][A-Za-z0-9_.-]*$/.test(name)) return null;
+  try {
+    const path = join(caseDir, name);
+    const info = await lstat(path);
+    if (!info.isFile() || info.size > MAX_REPRO_BYTES) return null;
+    const note: string[] = [];
+    for (const line of (await readFile(path, "utf8")).split("\n")) {
+      const text = line.trim();
+      if (text.startsWith("#!") && note.length === 0) continue;
+      const match = /^(?:\/\/|#)\s?(.*)$/.exec(text);
+      if (!match) break;
+      note.push(match[1] as string);
+    }
+    const symptom = note.join("\n").trim();
+    return symptom === "" ? null : symptom;
+  } catch {
+    return null;
   }
 }

@@ -12,6 +12,9 @@
 //   reservation.
 // - If a call cost more than it reserved, the actual cost is kept and no further
 //   reservation is ever accepted ("overrun").
+// - A call may be settled at a caller-supplied estimate, marked `estimated: true`, when its
+//   charge cannot be proven (subscription usage). It counts like a settled cost for every
+//   limit, but spentMicros() reports no actual spend while any estimate is in the ledger.
 // - limits.backupMicros is withheld: primary calls may use at most
 //   runMicros - backupMicros in total.
 //
@@ -65,6 +68,8 @@ const record = z.strictObject({
   reservedMicros: z.int().positive(),
   /** null while the call is outstanding (pending or unknown usage). */
   actualMicros: micros.nullable(),
+  /** Present only when actualMicros is an estimate rather than a proven charge. */
+  estimated: z.literal(true).optional(),
 });
 
 export const BudgetState = z.strictObject({ calls: z.array(record) }).superRefine((state, ctx) => {
@@ -80,6 +85,7 @@ export const BudgetState = z.strictObject({ calls: z.array(record) }).superRefin
     if (!Number.isSafeInteger(total)) fail("total overflows a safe integer");
     const last = i === state.calls.length - 1;
     if (call.actualMicros === null && !last) fail("only the last call may be outstanding");
+    if (call.actualMicros === null && call.estimated) fail("an outstanding call has no estimate");
     if (call.actualMicros !== null && call.actualMicros > call.reservedMicros && !last) {
       fail("no call may follow an overrun");
     }
@@ -204,7 +210,13 @@ export function reserve(
   });
 }
 
-export function settle(state: BudgetState, callId: string, actualMicros: number): BudgetState {
+export function settle(
+  state: BudgetState,
+  callId: string,
+  actualMicros: number,
+  options: { estimated?: boolean } = {},
+): BudgetState {
+  const estimated = options.estimated === true;
   const current = checkState(state);
   if (!id.safeParse(callId).success) {
     throw new BudgetError("invalid_call", "Invalid call ID");
@@ -218,20 +230,38 @@ export function settle(state: BudgetState, callId: string, actualMicros: number)
     throw new BudgetError("unknown_call", `Call ${callId} was never reserved`);
   }
   if (existing.actualMicros !== null) {
-    if (existing.actualMicros === actualMicros) return freeze(current);
+    const same =
+      existing.actualMicros === actualMicros && (existing.estimated === true) === estimated;
+    if (same) return freeze(current);
     throw new BudgetError(
       "settled_mismatch",
       `Call ${callId} already settled at ${existing.actualMicros}, not ${actualMicros}`,
     );
   }
-  const calls = current.calls.map((c, i) => (i === index ? { ...c, actualMicros } : c));
+  const settled = estimated ? { actualMicros, estimated: true as const } : { actualMicros };
+  const calls = current.calls.map((c, i) => (i === index ? { ...c, ...settled } : c));
   sum(calls, 0); // overflow check
   return freeze({ calls });
 }
 
-/** Total actual spend, or null while any reservation is outstanding. */
+/** Total actual spend, or null while any reservation is outstanding or any cost is estimated. */
 export function spentMicros(state: BudgetState): number | null {
+  const current = checkState(state);
+  if (current.calls.some((c) => c.actualMicros === null || c.estimated)) return null;
+  return sum(current.calls, 0);
+}
+
+/** Total including estimates, or null while any reservation is outstanding. */
+export function estimatedSpendMicros(state: BudgetState): number | null {
   const current = checkState(state);
   if (current.calls.some((c) => c.actualMicros === null)) return null;
   return sum(current.calls, 0);
+}
+
+/** Human summary of spend: the actual total, an estimate, or unknown. */
+export function spendLabel(state: BudgetState): string {
+  const actual = spentMicros(state);
+  if (actual !== null) return String(actual);
+  const estimate = estimatedSpendMicros(state);
+  return estimate === null ? "unknown" : `${estimate} (estimated)`;
 }

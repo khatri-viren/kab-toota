@@ -16,8 +16,13 @@ export const fixtureDriver: RepairDriver = {
       ok: true,
       durationMs: 0,
       text: JSON.stringify({
-        source: "export const add = (a, b) => a + b;\n",
-        test: `${test.content}import assert from "node:assert/strict";\nassert.equal(add(1, 1), 2);\n`,
+        source: [{ find: "a - b", replace: "a + b" }],
+        test: [
+          {
+            find: test.content,
+            replace: `${test.content}import assert from "node:assert/strict";\nassert.equal(add(1, 1), 2);\n`,
+          },
+        ],
       }),
     },
     actualMicros: 0,
