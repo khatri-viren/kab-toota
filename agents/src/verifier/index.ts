@@ -45,6 +45,8 @@ export interface StepOutcome {
   kind?: "expected" | "setup" | "other";
   /** Opaque ids of failing tests. Required (nonempty) for a failed `baseline` or `suite` step. */
   failureIds?: string[];
+  /** Sanitized, bounded excerpt from the Fixer-written test's failed green run only. */
+  testFailure?: string;
   /** Hashes of the diffs actually applied, in order. Required for passed and failed. */
   diffSha256?: string[];
   /** Allowlisted ids. At least one is required for passed and failed. */
@@ -112,15 +114,15 @@ export class VerifierError extends Error {
 /** Fixed, safe text for the Fixer's one retry; never derived from target output. */
 export const FEEDBACK = {
   redPassed:
-    "The new test passed on the known-bad base. Make the regression test fail there for the reported bug.",
+    "Stage failed: red (the test did not fail on the known-bad base). Make the regression test fail there for the reported bug.",
   redBroken:
-    "The new test failed for a reason other than the reported bug. Make it run cleanly and fail only for the reported bug.",
+    "Stage failed: red (the test failed for a reason other than the reported bug). Make it run cleanly and fail only for the reported bug.",
   green:
-    "The new test still failed with the fix applied. Make the fix satisfy the same regression test.",
+    "Stage failed: green (the Fixer-written test failed with the proposed fix). Make the fix satisfy the same regression test.",
   repro:
-    "The independent reproduction still failed with the fix applied. Fix the reported behavior.",
+    "Stage failed: repro (the independent reproduction still failed with the fix applied). Fix the reported behavior.",
   suite:
-    "The fix introduced new failures in the existing test suite. Preserve existing behavior while fixing the bug.",
+    "Stage failed: suite (the existing test suite regressed). Preserve existing behavior while fixing the bug.",
   gate: "The quality analysis reported new findings on the change. Address them without changing behavior.",
 } as const;
 
@@ -146,6 +148,7 @@ export const outcomeSchema = z.strictObject({
   kind: z.enum(["expected", "setup", "other"]).optional(),
   failureIds: z.array(id).max(500).optional(),
   diffSha256: z.array(z.string().regex(DIGEST)).max(2).optional(),
+  testFailure: z.string().trim().min(1).max(1800).optional(),
   evidenceRefs: z.array(id).max(32),
 });
 
@@ -290,6 +293,7 @@ interface Step {
   kind?: "expected" | "setup" | "other";
   ids: string[];
   refs: string[];
+  testFailure?: string;
 }
 const stopped: Step = { state: "stop", ids: [], refs: [] };
 
@@ -309,7 +313,12 @@ function classify(step: StepName, expected: readonly string[], raw: unknown): St
   const counted = step === "baseline" || step === "suite";
   if (counted && ids.length === 0) return stopped;
   if (step === "red" && o.kind === undefined) return stopped;
-  return { ...base, state: "fail", kind: o.kind };
+  return {
+    ...base,
+    state: "fail",
+    kind: o.kind,
+    ...(step === "green" && o.testFailure ? { testFailure: o.testFailure } : {}),
+  };
 }
 
 /**
@@ -397,7 +406,12 @@ export async function verifyPatch(
   const green = await run("green", "test", [test, implementation]);
   result.after = mark(green);
   if (green.state === "stop") return finish("unverified");
-  if (green.state === "fail") return needsWork(FEEDBACK.green);
+  if (green.state === "fail") {
+    const excerpt = green.testFailure;
+    return needsWork(
+      excerpt ? `${FEEDBACK.green}\n\nFixer test failure (sanitized):\n${excerpt}` : FEEDBACK.green,
+    );
+  }
 
   const repro = await run("repro", "repro", [test, implementation]);
   result.repro = mark(repro);

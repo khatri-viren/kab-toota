@@ -11,6 +11,9 @@ import type {
 const good = "1".repeat(40);
 const bad = "3".repeat(40);
 const culprit = "2".repeat(40);
+export const syntheticRetryFeedback =
+  "Stage failed: green (the Fixer-written test failed with the proposed fix).\n\nFixer test failure (sanitized):\nFailing test: synthetic example assertion\nAssertion: values must be strictly equal\nExpected: 2\nActual: 3";
+
 const manifest: RegressionCase = {
   schemaVersion: 1,
   caseId: "synthetic-add",

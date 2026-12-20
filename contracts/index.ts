@@ -81,7 +81,7 @@ export const VerificationResult = z.strictObject({
       gate: check,
     })
     .nullable(),
-  feedback: text.nullable(),
+  feedback: z.string().trim().min(1).max(2048).nullable(),
   evidenceRefs: refs,
 });
 export type VerificationResult = z.infer<typeof VerificationResult>;

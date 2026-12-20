@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { synthetic } from "../fixtures/synthetic.js";
+import { synthetic, syntheticRetryFeedback } from "../fixtures/synthetic.js";
 import { contracts } from "../index.js";
 
 const fixtures = synthetic("unit");
@@ -24,6 +24,24 @@ describe("v1 handoffs", () => {
     expect(
       contracts.VerificationResult.safeParse({ ...fixtures.VerificationResult, baseline: "ok" })
         .success,
+    ).toBe(false);
+  });
+  it("bounds verifier feedback to the retry excerpt budget", () => {
+    expect(
+      contracts.VerificationResult.safeParse({
+        ...fixtures.VerificationResult,
+        feedback: syntheticRetryFeedback,
+      }).success,
+    ).toBe(true);
+    const feedback = "x".repeat(2048);
+    expect(
+      contracts.VerificationResult.safeParse({ ...fixtures.VerificationResult, feedback }).success,
+    ).toBe(true);
+    expect(
+      contracts.VerificationResult.safeParse({
+        ...fixtures.VerificationResult,
+        feedback: `${feedback}x`,
+      }).success,
     ).toBe(false);
   });
   it("rejects shell strings, unsafe identifiers and missing evidence", () => {

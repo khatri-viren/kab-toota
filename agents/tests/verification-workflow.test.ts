@@ -92,6 +92,36 @@ it("resumes a pending scan using committed evidence, then repairs torn reports w
   expect(vi.mocked(options.services.poll).mock.calls[1][1].taskId).toBe("task-1");
 });
 
+it("passes only the failing Fixer test excerpt to the second attempt", async () => {
+  let failedGreen = false;
+  vi.mocked(options.services.execute).mockImplementation(async (_item, request) => {
+    if (request.step === "green" && !failedGreen) {
+      failedGreen = true;
+      return {
+        status: "failed",
+        testFailure: `Failing test: section source text passes to the function\nAssertion: values must be strictly equal\nExpected: 'hello'\nActual: 'llo{{'`,
+        evidenceRefs: [`ev-${request.step}`],
+        diffSha256: [...request.diffSha256],
+      };
+    }
+    return {
+      ...(request.step === "red"
+        ? ({ status: "failed", kind: "expected" } as const)
+        : ({ status: "passed" } as const)),
+      evidenceRefs: [`ev-${request.step}`],
+      diffSha256: [...request.diffSha256],
+    };
+  });
+  await runWithVerification(options);
+  expect(options.driver.invoke).toHaveBeenCalledTimes(2);
+  const retryPrompt = vi.mocked(options.driver.invoke).mock.calls[1][0];
+  expect(retryPrompt).toContain("Stage failed: green");
+  expect(retryPrompt).toContain("Failing test: section source text passes to the function");
+  expect(retryPrompt).toContain("Expected: 'hello'");
+  expect(retryPrompt).toContain("Actual: 'llo{{'");
+  expect(retryPrompt).not.toContain("REPRO_SECRET_MARKER");
+});
+
 it("rechecks the second proposal after new quality findings and never requests a third", async () => {
   vi.mocked(options.services.poll).mockImplementation(async (expected) => ({
     scan: { ...expected, analysisId: "blocked", gate: "fail" },

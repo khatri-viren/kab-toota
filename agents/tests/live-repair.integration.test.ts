@@ -275,7 +275,13 @@ describe("verified live run", () => {
       const diffSha256 = [...request.diffSha256];
       if (request.step === "red")
         return { status: "failed", kind: "expected", diffSha256, evidenceRefs };
-      if (request.step === "green") return { status: "failed", diffSha256, evidenceRefs };
+      if (request.step === "green")
+        return {
+          status: "failed",
+          testFailure: `Failing test: passes the section source text to the function\nExpected: 'hello'\nActual: 'llo{{'`,
+          diffSha256,
+          evidenceRefs,
+        };
       return { status: "passed", diffSha256, evidenceRefs };
     });
     const report = await runLiveVerified(
@@ -287,9 +293,10 @@ describe("verified live run", () => {
     expect(driver.invoke).toHaveBeenCalledTimes(2);
     const retryPrompt = driver.invoke.mock.calls[1]?.[0] as string;
     expect(retryPrompt).toContain('"attempt": 2');
-    expect(retryPrompt).toContain(
-      '"verifierFeedback": "The new test still failed with the fix applied. Make the fix satisfy the same regression test."',
-    );
+    expect(retryPrompt).toContain('"verifierFeedback": "Stage failed: green');
+    expect(retryPrompt).toContain("Failing test: passes the section source text to the function");
+    expect(retryPrompt).toContain("Expected: 'hello'");
+    expect(retryPrompt).toContain("Actual: 'llo{{'");
   }, 60_000);
 
   it("fails only the case when its approved file is missing, without a model call", async () => {

@@ -435,14 +435,22 @@ describe("check ordering and classification", () => {
   });
 
   it("reports a failing frozen test after the fix", async () => {
-    const { result } = await run({ green: { status: "failed", kind: "other" } });
+    const { result } = await run({
+      green: {
+        status: "failed",
+        kind: "other",
+        testFailure: `Failing test: passes the section source text to the function\nAssertion: Expected values to be strictly equal\nExpected: 'hello'\nActual: 'llo{{'`,
+      },
+    });
     expect(result).toMatchObject({
       decision: "needs_work",
       before: "fail",
       after: "fail",
       repro: "not_run",
     });
-    expect(result.feedback).toBe(FEEDBACK.green);
+    expect(result.feedback).toBe(
+      `${FEEDBACK.green}\n\nFixer test failure (sanitized):\nFailing test: passes the section source text to the function\nAssertion: Expected values to be strictly equal\nExpected: 'hello'\nActual: 'llo{{'`,
+    );
   });
 
   it("reports a failing independent repro", async () => {

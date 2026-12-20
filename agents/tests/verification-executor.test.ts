@@ -204,6 +204,29 @@ test("each step builds the prepared bytes and runs only its own reviewed command
   expect(readFileSync(join(root, "fake/calls"), "utf8")).not.toContain("do-not-leak");
 });
 
+test("returns only a sanitized excerpt from a failing green Fixer test", async () => {
+  const execute = create();
+  configure({
+    run: {
+      exitCode: 1,
+      stdout: `\n  1 failing\n\n  1) section source text passes to the function:\n     AssertionError [ERR_ASSERTION]: Expected values to be strictly equal\n+ actual - expected\n\n+ 'llo{{'\n- 'hello'\n     at /Volumes/private-mirror/repro.mjs:12:4\nREPRO_SECRET_MARKER\n`,
+    },
+  });
+  const outcome = await execute(item, request("green"), context());
+  expect(outcome).toMatchObject({ status: "failed" });
+  expect(outcome.testFailure).toContain("Failing test: section source text passes to the function");
+  expect(outcome.testFailure).toContain("Expected: 'hello'");
+  expect(outcome.testFailure).toContain("Actual: 'llo{{'");
+  expect(outcome.testFailure).not.toContain("/Volumes/private-mirror");
+  expect(outcome.testFailure).not.toContain("repro.mjs");
+  expect(outcome.testFailure).not.toContain("REPRO_SECRET_MARKER");
+  expect(Buffer.byteLength(outcome.testFailure ?? "", "utf8")).toBeLessThanOrEqual(2048);
+
+  configure({ run: { exitCode: 1, stdout: "REPRO_SECRET_MARKER" } });
+  const red = await execute(item, request("red"), context());
+  expect(red.testFailure).toBeUndefined();
+});
+
 test("only the reviewed signature makes a red run the expected bug", async () => {
   const execute = create();
   configure({ run: { exitCode: 1, stdout: `AssertionError: ${SIGNATURE}\n` } });

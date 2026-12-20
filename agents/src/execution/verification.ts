@@ -73,6 +73,70 @@ const RUN_ID = /^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$/;
 const TEST_PATH = /^[A-Za-z0-9_][A-Za-z0-9_.-]*(?:\/[A-Za-z0-9_][A-Za-z0-9_.-]*)*$/;
 /** Used when a failed baseline or suite has no attributable failures. */
 const UNATTRIBUTED = "suite-failed";
+const MAX_TEST_FAILURE_BYTES = 1800;
+// biome-ignore lint/suspicious/noControlCharactersInRegex: remove terminal escape sequences from test output
+const ANSI = /\u001b\[[0-9;?]*[A-Za-z]/g;
+const FAILING = /^\s*(\d+) failing/;
+const FAILURE = /^\s*(\d+)\) (.*)$/;
+
+/** A tiny allowlisted projection of the Fixer test's Mocha failure block; never returns raw output. */
+export function testFailureExcerpt(output: string): string | undefined {
+  const lines = output.replace(ANSI, "").split("\n");
+  const names: string[] = [];
+  let assertion: string | undefined;
+  let expected: string | undefined;
+  let actual: string | undefined;
+  for (let i = 0; i < lines.length; i++) {
+    const heading = FAILING.exec(lines[i]);
+    if (!heading) continue;
+    const count = Math.min(10, Number(heading[1]));
+    for (let n = 0; n < count && i + 1 < lines.length; n++) {
+      while (i + 1 < lines.length && lines[i + 1].trim() === "") i++;
+      const test = FAILURE.exec(lines[++i]);
+      if (!test || Number(test[1]) !== n + 1) break;
+      const parts = [test[2].trim()];
+      while (!parts[parts.length - 1].endsWith(":") && i + 1 < lines.length && parts.length < 24) {
+        parts.push(lines[++i].trim());
+      }
+      if (parts[parts.length - 1].endsWith(":")) names.push(parts.join(" ").slice(0, -1));
+    }
+    break;
+  }
+  for (const line of lines) {
+    const message = /^\s*(?:AssertionError(?:\s+\[[^\]]+\])?|Error):\s*(.{1,512})\s*$/.exec(line);
+    if (!assertion && message) assertion = message[1];
+    const field = /^\s*(expected|actual):\s*(.{1,512})\s*$/.exec(line);
+    if (field?.[1] === "expected" && !expected) expected = field[2];
+    if (field?.[1] === "actual" && !actual) actual = field[2];
+  }
+  const diffHeader = lines.findIndex((line) => /actual - expected/.test(line));
+  if ((!expected || !actual) && diffHeader >= 0) {
+    const diffLines = lines.slice(diffHeader + 1);
+    const plus = diffLines.find((line) => /^\s*\+\s/.test(line));
+    const minus = diffLines.find((line) => /^\s*-\s/.test(line));
+    if (!actual && plus) actual = plus.replace(/^\s*\+\s*/, "");
+    if (!expected && minus) expected = minus.replace(/^\s*-\s*/, "");
+  }
+  if (names.length === 0 && !assertion && !expected && !actual) return undefined;
+  const safe = (value: string) =>
+    value
+      .replace(/(?:[A-Za-z]:[\\/]|\/)(?:[^\s'"`()]+[\\/])*[^\s'"`()]+/g, "<path>")
+      // biome-ignore lint/suspicious/noControlCharactersInRegex: strip control characters from output fields
+      .replace(/[\u0000-\u001f\u007f]/g, " ")
+      .replace(/\s+/g, " ")
+      .slice(0, 512);
+  const excerpt = [
+    names.length ? `Failing test: ${names.map(safe).join("; ")}` : "Failing test: (name unavailable)",
+    assertion ? `Assertion: ${safe(assertion)}` : undefined,
+    expected ? `Expected: ${safe(expected)}` : undefined,
+    actual ? `Actual: ${safe(actual)}` : undefined,
+  ]
+    .filter(Boolean)
+    .join("\n");
+  return Buffer.byteLength(excerpt, "utf8") <= MAX_TEST_FAILURE_BYTES
+    ? excerpt
+    : Buffer.from(excerpt, "utf8").subarray(0, MAX_TEST_FAILURE_BYTES).toString("utf8");
+}
 
 const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
 const strings = (value: unknown, count: number): value is string[] =>
@@ -320,6 +384,7 @@ export function createStepExecutor(options: StepExecutorOptions): StepExecute {
       if (!ids) return result("error", refs);
       const outcome: StepOutcome = { status: "failed", diffSha256: applied, evidenceRefs: refs };
       if (ids.length > 0) outcome.failureIds = ids;
+      if (name === "green") outcome.testFailure = testFailureExcerpt(runEvidence.output);
       if (name === "red") {
         // Only the reviewed signature counts as the bug. Target text is matched, never returned.
         outcome.kind = runEvidence.output.includes(options.failureSignature) ? "expected" : "other";
