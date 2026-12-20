@@ -12,7 +12,16 @@ import { id, type RegressionCase } from "../../../contracts/index.js";
 import { caseFilesDir, loadCase } from "../evaluation/cases.js";
 import { RepairConfig } from "../execution/steps.js";
 import { validRepairPaths } from "../fixer/paths.js";
-import { createSonarScanner, PRODUCT_PROJECT } from "../integrations/sonar/scan.js";
+import {
+  MUSTACHE_REPOSITORY,
+  MUSTACHE_SONAR_PROJECT,
+  type TargetScanner,
+} from "../integrations/sonar/index.js";
+import {
+  createSonarScanner,
+  PRODUCT_PROJECT,
+  type SonarScannerOptions,
+} from "../integrations/sonar/scan.js";
 import {
   createTirionRepairDriver,
   type TirionClient,
@@ -41,7 +50,11 @@ export interface RepairSettings {
   budgetMicros: number;
   estimateMicros?: number;
   approveSource: string[];
-  sonar?: { project: string; organization: string };
+  /**
+   * Target scanning. Only the listed `cases` (each also in `approveSource`) are scanned and
+   * uploaded; every other approved case ends `unverified` at best.
+   */
+  sonar?: { project: string; organization: string; cases: string[] };
 }
 
 export interface VerifiedRunOptions {
@@ -67,6 +80,8 @@ export interface VerifiedRunDependencies {
   docker?: string;
   tmpDir?: string;
   request?: typeof fetch;
+  /** Replaces the Docker-backed scanner adapter in offline tests. */
+  createScanner?: (options: SonarScannerOptions) => TargetScanner;
 }
 
 function filesOf(casesDir: string, caseId: string): string {
@@ -143,6 +158,8 @@ async function archiveCommit(path: string): Promise<string | undefined> {
   }
 }
 
+const sortedIds = (ids: readonly string[]) => [...ids].sort((a, b) => (a < b ? -1 : Number(a > b)));
+
 function settingsDigest(
   options: VerifiedRunOptions,
   cases: Readonly<Record<string, LiveCase>>,
@@ -161,7 +178,13 @@ function settingsDigest(
         estimateMicros,
         timeoutSeconds: REPAIR_TIMEOUT_SECONDS,
         cases: sorted,
-        sonar: sonar ?? null,
+        sonar: sonar
+          ? {
+              project: sonar.project,
+              organization: sonar.organization,
+              cases: sortedIds(sonar.cases),
+            }
+          : null,
       }),
     )
     .digest("hex");
@@ -181,8 +204,17 @@ export async function runVerifiedLive(
   if (repair.sonar && (!options.token || repair.sonar.project === PRODUCT_PROJECT)) {
     throw new Error("A non-product Sonar project and a token are required for scanning");
   }
+  const scanned = repair.sonar?.cases ?? [];
+  if (
+    repair.sonar &&
+    (repair.sonar.project !== MUSTACHE_SONAR_PROJECT ||
+      scanned.length === 0 ||
+      new Set(scanned).size !== scanned.length ||
+      scanned.some((caseId) => !repair.approveSource.includes(caseId)))
+  ) {
+    throw new Error("Scanned cases must be explicitly approved for the Mustache project");
+  }
 
-  const project = repair.sonar?.project ?? UNSCANNED_PROJECT;
   const cases: Record<string, LiveCase> = {};
   const repairPaths: Record<string, RepairPaths> = {};
   for (const caseId of repair.approveSource) {
@@ -190,7 +222,10 @@ export async function runVerifiedLive(
     cases[caseId] = {
       source: config.source,
       test: config.test,
-      project,
+      // Only selected cases may name the scan project; the rest cannot be routed to it.
+      project: scanned.includes(caseId)
+        ? (repair.sonar?.project ?? UNSCANNED_PROJECT)
+        : UNSCANNED_PROJECT,
       testCommand: config.testCommand,
       failureSignature: config.failureSignature,
     };
@@ -203,6 +238,9 @@ export async function runVerifiedLive(
   const manifests = new Map<string, RegressionCase>(
     repair.approveSource.map((caseId) => [caseId, loadCase(casesDir, caseId)]),
   );
+  if (scanned.some((caseId) => manifests.get(caseId)?.repository !== MUSTACHE_REPOSITORY)) {
+    throw new Error("Scanned cases must be explicitly approved for the Mustache project");
+  }
 
   const { limits, maxMicros } = budgetLimits(repair.budgetMicros, repair.estimateMicros);
   const driver = freshWorkspaceDriver(
@@ -225,7 +263,7 @@ export async function runVerifiedLive(
       repair.sonar && options.token
         ? (() => {
             const write = createSourceWriter({ approved, mirror, tmpDir: dependencies.tmpDir });
-            const adapter = createSonarScanner({
+            const adapter = (dependencies.createScanner ?? createSonarScanner)({
               project: repair.sonar.project,
               organization: repair.sonar.organization,
               token: options.token,
@@ -235,6 +273,8 @@ export async function runVerifiedLive(
               async tree(expected, which, destination) {
                 // The one approved case whose committed proposal has this digest.
                 const matches = [...manifests.values()].flatMap((item) => {
+                  // Only a selected case may become a scan tree.
+                  if (!scanned.includes(item.caseId)) return [];
                   const found = item.bad === expected.base && diffs(item, expected.patchDigest);
                   return found ? [{ item, found }] : [];
                 });
@@ -263,6 +303,7 @@ export async function runVerifiedLive(
                 approvedProjects: [repair.sonar.project],
                 productProjects: [PRODUCT_PROJECT],
               },
+              selected: scanned,
               token: options.token,
               request: dependencies.request,
             };

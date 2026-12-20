@@ -8,6 +8,14 @@ export const target = scan.pick({ base: true, candidate: true, patchDigest: true
   project: z.string().regex(/^[A-Za-z0-9][A-Za-z0-9_.:-]{0,399}$/),
 });
 export type Target = z.infer<typeof target>;
+
+/**
+ * The only target-scan destination this branch routes to: the dedicated SonarCloud project for
+ * the reviewed Mustache case, and the repository whose manifests may be sent there. Selective
+ * scanning (`--sonar-case`) refuses any other pairing; no further destination is approved.
+ */
+export const MUSTACHE_SONAR_PROJECT = "khatri-viren_kab-toota-mustache";
+export const MUSTACHE_REPOSITORY = "https://github.com/janl/mustache.js.git";
 // Supplied by the trusted scanner, never inferred from the latest project analysis.
 export const receipt = target.extend({ taskId: id });
 export type Receipt = z.infer<typeof receipt>;

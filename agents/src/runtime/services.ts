@@ -25,6 +25,7 @@ import {
   createTargetSubmission,
   pollTarget,
   type SubmissionConfig,
+  SubmissionDenied,
   type TargetScanner,
   target,
 } from "../integrations/sonar/index.js";
@@ -87,6 +88,12 @@ export interface LiveScanner {
   /** Trusted adapter. It holds the scanner credentials; nothing here sees them. */
   adapter: TargetScanner;
   config: SubmissionConfig;
+  /**
+   * The cases whose verified candidates may be scanned. Explicit and non-empty: a configured case
+   * outside it never reaches the adapter, even when it shares the scanner's run. Each selected
+   * case's `project` must be approved and every other case's must not be.
+   */
+  selected: readonly string[];
   /** Read-only token for polling the analysis. */
   token: string;
   /** Replaces `fetch` for offline tests. */
@@ -397,13 +404,27 @@ export function createLiveServices(options: LiveServicesOptions): VerificationSe
 
   const scanner = options.scanner;
   const submission = scanner && createTargetSubmission(scanner.config, scanner.adapter);
+  // Projects that selected cases may upload to. Empty without a scanner.
+  const scanProjects = new Set<string>();
+  // Every project a configured case verifies against, scanned or not.
+  const knownProjects = new Set([...cases.values()].map((c) => c.project));
   if (scanner) {
     const approved = new Set(scanner.config.approvedProjects);
+    const selected = Array.isArray(scanner.selected) ? scanner.selected : [];
     if (
       typeof scanner.token !== "string" ||
-      [...cases.values()].some((c) => !approved.has(c.project))
+      selected.length === 0 ||
+      new Set(selected).size !== selected.length ||
+      selected.some((caseId) => !cases.has(caseId))
     ) {
-      throw new Error("Every case project must be an approved scanner project");
+      throw new Error("A scanner needs an explicit selection of configured cases");
+    }
+    for (const [caseId, value] of cases) {
+      // Selected cases must route to an approved project; the others must not be able to.
+      if (selected.includes(caseId) !== approved.has(value.project)) {
+        throw new Error("Every selected case needs an approved scanner project, and no other");
+      }
+      if (selected.includes(caseId)) scanProjects.add(value.project);
     }
   }
 
@@ -478,10 +499,16 @@ export function createLiveServices(options: LiveServicesOptions): VerificationSe
       return execute(item, request, context);
     },
 
-    lookup: async (expected, context) => (submission ? submission.lookup(expected, context) : null),
+    lookup: async (expected, context) => {
+      if (!submission) return null;
+      // A configured but unselected case has nothing to look up and never reaches the adapter.
+      // A project nobody configured is outside the approval and is refused by the submission.
+      if (!scanProjects.has(expected?.project) && knownProjects.has(expected?.project)) return null;
+      return submission.lookup(expected, context);
+    },
 
     poll: async (expected, saved, context) =>
-      scanner
+      scanner && scanProjects.has(expected?.project)
         ? pollTarget(expected, saved, {
             token: scanner.token,
             deadlineMs: context.deadlineMs,
@@ -491,6 +518,10 @@ export function createLiveServices(options: LiveServicesOptions): VerificationSe
         : null,
   };
   if (submission)
-    services.submit = (expected, key, context) => submission.submit(expected, key, context);
+    services.submit = async (expected, key, context) => {
+      // Only a selected case's project may be uploaded to; refused before the adapter is reached.
+      if (!scanProjects.has(expected?.project)) throw new SubmissionDenied();
+      return submission.submit(expected, key, context);
+    };
   return services;
 }

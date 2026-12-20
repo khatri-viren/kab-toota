@@ -578,6 +578,7 @@ test("a scanner adapter is passed through its approval checks", async () => {
       scanner: {
         adapter,
         config: approvedScanner,
+        selected: ["case-1"],
         token: "token",
         request: request as unknown as typeof fetch,
       },
@@ -628,6 +629,7 @@ test("construction fails closed on unapproved paths, projects and scanner projec
   expect(() => createLiveServices(options({ diffs: undefined as never }))).toThrow();
   const scanner = {
     adapter,
+    selected: ["case-1"],
     token: "token",
     config: { ...approvedScanner, approvedProjects: ["other-proj"] },
   };
@@ -637,4 +639,105 @@ test("construction fails closed on unapproved paths, projects and scanner projec
     config: { approvedProjects: ["target-proj"], productProjects: ["target-proj"] },
   };
   expect(() => createLiveServices(options({ scanner: product }))).toThrow();
+});
+
+// ---------------------------------------------------------------------------------------------
+// selective scanning
+
+const UNSCANNED = { ...CASE, project: "kab-toota-unscanned" };
+
+function mixed(request?: typeof fetch) {
+  const saved = { ...target, taskId: "task-1" };
+  const adapter: TargetScanner = {
+    lookup: vi.fn(async () => saved),
+    submit: vi.fn(async () => saved),
+  };
+  const services = createLiveServices(
+    options({
+      cases: { "case-1": CASE, "case-2": UNSCANNED },
+      scanner: {
+        adapter,
+        config: approvedScanner,
+        selected: ["case-1"],
+        token: "token",
+        request,
+      },
+    }),
+  );
+  return { adapter, saved, services };
+}
+
+test("a scanner requires an explicit, non-empty selection that matches the approved projects", () => {
+  const adapter: TargetScanner = { lookup: vi.fn(async () => null), submit: vi.fn() };
+  const make =
+    (selected: string[], cases: Record<string, LiveCase> = { "case-1": CASE }) =>
+    () =>
+      createLiveServices(
+        options({
+          cases,
+          scanner: { adapter, config: approvedScanner, selected, token: "token" },
+        }),
+      );
+  expect(make([])).toThrow(/explicit selection/);
+  expect(make(["case-9"])).toThrow(/explicit selection/);
+  expect(make(["case-1", "case-1"])).toThrow(/explicit selection/);
+  expect(make(undefined as never)).toThrow(/explicit selection/);
+  // An unselected case cannot name the approved project, and a selected one must.
+  expect(make(["case-1"], { "case-1": CASE, "case-2": CASE })).toThrow(/approved scanner project/);
+  expect(make(["case-1"], { "case-1": UNSCANNED })).toThrow(/approved scanner project/);
+  expect(make(["case-1"], { "case-1": CASE, "case-2": UNSCANNED })).not.toThrow();
+});
+
+test("an unselected case never reaches the scanner for lookup, submit or poll", async () => {
+  const request = vi.fn(async () => Response.json({}));
+  const { adapter, saved, services } = mixed(request as unknown as typeof fetch);
+  const other = { ...target, project: "kab-toota-unscanned" };
+  const receipt = { ...other, taskId: "task-1" };
+
+  expect(await services.lookup(other, context())).toBeNull();
+  await expect(services.submit?.(other, submissionKey(other), context())).rejects.toMatchObject({
+    name: "SubmissionDenied",
+  });
+  expect(await services.poll(other, receipt, context())).toBeNull();
+  expect(adapter.lookup).not.toHaveBeenCalled();
+  expect(adapter.submit).not.toHaveBeenCalled();
+  expect(request).not.toHaveBeenCalled();
+
+  // The selected project still reaches it, with the durable receipt unchanged.
+  expect(await services.lookup(target, context())).toEqual(saved);
+  expect(adapter.lookup).toHaveBeenCalledTimes(1);
+});
+
+test("a receipt for other bytes than the selected target is a conflict, never absence", async () => {
+  const { adapter, services } = mixed();
+  vi.mocked(adapter.lookup).mockResolvedValue({
+    ...target,
+    patchDigest: "4".repeat(64),
+    taskId: "task-1",
+  });
+  await expect(services.lookup(target, context())).rejects.toMatchObject({
+    name: "ReceiptMismatch",
+  });
+  // A stale receipt handed to poll is refused before any request.
+  const request = vi.fn(async () => Response.json({}));
+  const polled = createLiveServices(
+    options({
+      cases: { "case-1": CASE },
+      scanner: {
+        adapter,
+        config: approvedScanner,
+        selected: ["case-1"],
+        token: "token",
+        request: request as unknown as typeof fetch,
+      },
+    }),
+  );
+  expect(
+    await polled.poll(
+      target,
+      { ...target, candidate: "9".repeat(40), taskId: "task-1" },
+      context(),
+    ),
+  ).toBeNull();
+  expect(request).not.toHaveBeenCalled();
 });

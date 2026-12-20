@@ -67,6 +67,8 @@ const SONAR = [
   "khatri-viren_kab-toota-mustache",
   "--sonar-organization",
   "khatri-viren",
+  "--sonar-case",
+  "case-one",
 ];
 const report = { runId: "live-run", cases: [] } as unknown as MorningReport;
 
@@ -93,7 +95,11 @@ it("runs the verified pipeline with the chosen model, budget, approvals and scan
       budgetMicros: 2_000_000,
       estimateMicros: 250_000,
       approveSource: ["case-one"],
-      sonar: { project: "khatri-viren_kab-toota-mustache", organization: "khatri-viren" },
+      sonar: {
+        project: "khatri-viren_kab-toota-mustache",
+        organization: "khatri-viren",
+        cases: ["case-one"],
+      },
     },
     token: FAKE_TOKEN,
   });
@@ -164,15 +170,65 @@ it.each([
   ["unqueued approval", [...REPAIR, "--approve-source", "case-nine"]],
   ["duplicate approval", [...REPAIR, "--approve-source", "case-one"]],
   ["duplicate model", [...REPAIR, "--model", "claude-opus-5"]],
-  ["project without organization", [...REPAIR, SONAR[0], SONAR[1]]],
-  ["organization without project", [...REPAIR, SONAR[2], SONAR[3]]],
+  ["project without organization", [...REPAIR, SONAR[0], SONAR[1], SONAR[4], SONAR[5]]],
+  ["organization without project", [...REPAIR, SONAR[2], SONAR[3], SONAR[4], SONAR[5]]],
+  ["project and organization without a selected case", [...REPAIR, ...SONAR.slice(0, 4)]],
+  ["selected case without project", [...REPAIR, SONAR[4], SONAR[5]]],
+  [
+    "selected case that is not approved",
+    [...REPAIR, ...SONAR.slice(0, 4), "--sonar-case", "case-two"],
+  ],
+  ["duplicate selected case", [...REPAIR, ...SONAR, "--sonar-case", "case-one"]],
+  [
+    "selected case that is not queued",
+    [...REPAIR, ...SONAR.slice(0, 4), "--sonar-case", "case-nine"],
+  ],
+  ["selected case without --repair", [...SONAR]],
+  [
+    "another destination project",
+    [...REPAIR, "--sonar-project", "khatri-viren_other", ...SONAR.slice(2)],
+  ],
   ["product project", [...REPAIR, "--sonar-project", "khatri-viren_kab-toota", ...SONAR.slice(2)]],
+  [
+    "product subproject",
+    [...REPAIR, "--sonar-project", "khatri-viren_kab-toota:web", ...SONAR.slice(2)],
+  ],
 ])("rejects %s", async (_label, flags) => {
   loadSonarToken.mockReturnValue(FAKE_TOKEN);
   await cli("live", "live-run", "case-one", ...flags);
   expect(runVerifiedLive).not.toHaveBeenCalled();
   expect(runLive).not.toHaveBeenCalled();
   expect(process.exitCode).toBe(2);
+});
+
+it("repeats every selected case in the resume hint", async () => {
+  runVerifiedLive.mockResolvedValue(undefined);
+  loadSonarToken.mockReturnValue(FAKE_TOKEN);
+  const two = ["--approve-source", "case-two"];
+  await cli(
+    "live",
+    "live-run",
+    "case-one",
+    "case-two",
+    ...REPAIR,
+    ...two,
+    ...SONAR,
+    "--sonar-case",
+    "case-two",
+  );
+  expect(runVerifiedLive.mock.calls[0][0].repair.sonar.cases).toEqual(["case-one", "case-two"]);
+  expect(console.log).toHaveBeenCalledWith(
+    expect.stringContaining(
+      "--sonar-organization khatri-viren --sonar-case case-one --sonar-case case-two --resume",
+    ),
+  );
+});
+
+it("never scans, selects or reads a token without the sonar flags", async () => {
+  runVerifiedLive.mockResolvedValue(undefined);
+  await cli("live", "live-run-2", "case-one", ...REPAIR);
+  expect(runVerifiedLive.mock.calls[0][0].repair.sonar).toBeUndefined();
+  expect(loadSonarToken).not.toHaveBeenCalled();
 });
 
 it("accepts an approval from the reserve", async () => {

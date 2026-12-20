@@ -5,6 +5,7 @@ import { synthetic } from "../../../contracts/fixtures/synthetic.js";
 import { id, type Stage, stages } from "../../../contracts/index.js";
 import { readAudit } from "../evaluation/audit.js";
 import { gitExecutable } from "../git/command.js";
+import { MUSTACHE_SONAR_PROJECT } from "../integrations/sonar/index.js";
 import { isLiveModel, type SampleProfile } from "../integrations/tirion/index.js";
 import { fixtureWorkers } from "../runtime/fixtures.js";
 import { runLive } from "../runtime/live.js";
@@ -61,7 +62,8 @@ interface RepairFlags {
   budgetMicros: number;
   estimateMicros?: number;
   approveSource: string[];
-  sonar?: { project: string; organization: string };
+  /** Only the listed cases are scanned; each is also in `approveSource`. */
+  sonar?: { project: string; organization: string; cases: string[] };
 }
 
 function parseLiveArgs(argv: string[]) {
@@ -84,6 +86,7 @@ function parseLiveArgs(argv: string[]) {
   let project: string | undefined;
   let organization: string | undefined;
   const approveSource: string[] = [];
+  const sonarCases: string[] = [];
   let index = 2;
   const firstCase = id.safeParse(argv[index]);
   if (!firstCase.success || argv[index].startsWith("--")) return null;
@@ -145,6 +148,10 @@ function parseLiveArgs(argv: string[]) {
       const parsed = sonarProject.safeParse(argv[index++]);
       if (!parsed.success) return null;
       project = parsed.data;
+    } else if (flag === "--sonar-case") {
+      const caseId = id.safeParse(argv[index++]);
+      if (!caseId.success || sonarCases.includes(caseId.data)) return null;
+      sonarCases.push(caseId.data);
     } else if (flag === "--sonar-organization" && organization === undefined) {
       const parsed = sonarOrganization.safeParse(argv[index++]);
       if (!parsed.success) return null;
@@ -160,7 +167,7 @@ function parseLiveArgs(argv: string[]) {
   const repairOnly = [profile, model, budget, estimate, project, organization].some(
     (v) => v !== undefined,
   );
-  if (!repair) return repairOnly || approveSource.length > 0 ? null : base;
+  if (!repair) return repairOnly || approveSource.length > 0 || sonarCases.length > 0 ? null : base;
   const unknownCallMicros =
     estimate ?? (profile === "claude-plan" ? DEFAULT_UNKNOWN_CALL_MICROS : undefined);
   if (
@@ -171,12 +178,18 @@ function parseLiveArgs(argv: string[]) {
     !isLiveModel(profile, model) ||
     approveSource.length === 0 ||
     approveSource.some((caseId) => !allIds.includes(caseId)) ||
-    (project === undefined) !== (organization === undefined)
+    (project === undefined) !== (organization === undefined) ||
+    // Scanning is explicit: the project, organization and at least one approved case come together,
+    // and the only destination is the reviewed Mustache project.
+    (project === undefined) !== (sonarCases.length === 0) ||
+    (project !== undefined && project !== MUSTACHE_SONAR_PROJECT) ||
+    sonarCases.some((caseId) => !approveSource.includes(caseId))
   )
     return null;
   const flags: RepairFlags = { profile, model, budgetMicros: budget, approveSource };
   if (unknownCallMicros !== undefined) flags.estimateMicros = unknownCallMicros;
-  if (project !== undefined && organization !== undefined) flags.sonar = { project, organization };
+  if (project !== undefined && organization !== undefined)
+    flags.sonar = { project, organization, cases: sonarCases };
   return { ...base, repair: flags };
 }
 
@@ -193,6 +206,7 @@ function resumeCommand(options: NonNullable<ReturnType<typeof parseLiveArgs>>): 
     if (repair.sonar) {
       args.push("--sonar-project", repair.sonar.project);
       args.push("--sonar-organization", repair.sonar.organization);
+      for (const caseId of repair.sonar.cases) args.push("--sonar-case", caseId);
     }
   }
   args.push("--resume");
@@ -206,7 +220,8 @@ function usage(): void {
       "       npm start -- preflight <id> (--chatgpt|--claude-plan) <reservationMicros> (live; uses account quota)\n" +
       "       npm start -- live <runId> <caseId> [caseId ...] [--resume] [--stop-after investigator|bisector|scribe] [--reserve <caseId> ...] [--target-minutes <n>]\n" +
       "           [--repair --profile claude-plan|chatgpt --model <model> --budget <micros> [--estimate <micros>] --approve-source <caseId> ...\n" +
-      "            [--sonar-project <key> --sonar-organization <org>]] (live; model calls, optional target upload)\n" +
+      "            [--sonar-project khatri-viren_kab-toota-mustache --sonar-organization <org> --sonar-case <approvedCaseId> ...]]\n" +
+      "           (live; model calls; only --sonar-case cases are uploaded to the Mustache project)\n" +
       "       npm start -- audit <runId>",
   );
 }
@@ -232,7 +247,9 @@ if (argv[0] === "live") {
       if (repair) {
         console.error(
           `Live verified run: real Tirion calls with ${repair.model}; the budget is a reservation, not a billing cap.` +
-            (repair.sonar ? ` Verified candidates are uploaded to ${repair.sonar.project}.` : ""),
+            (repair.sonar
+              ? ` Verified candidates of ${repair.sonar.cases.join(", ")} are uploaded to ${repair.sonar.project}.`
+              : ""),
         );
         // Loaded only here, so diagnosis-only runs never load the repair or scanner code.
         const { runVerifiedLive } = await import("./verified.js");
