@@ -1,16 +1,13 @@
 import { execFileSync } from "node:child_process";
 import { join, resolve } from "node:path";
-import { parseArgs } from "node:util";
 import { z } from "zod";
 import { synthetic } from "../../../contracts/fixtures/synthetic.js";
-import { id, stages } from "../../../contracts/index.js";
-import { loadCase } from "../evaluation/cases.js";
-import { gitExecutable } from "../git/command.js";
-import { isLiveModel, liveModels } from "../integrations/tirion/index.js";
+import { id, stages, type Stage } from "../../../contracts/index.js";
+import { readAudit } from "../evaluation/audit.js";
 import { fixtureWorkers } from "../runtime/fixtures.js";
-import { liveDriver, liveWorkers } from "../runtime/live.js";
+import { runLive } from "../runtime/live.js";
 import { sampleDriver } from "../runtime/preflight.js";
-import { runDemo, runWithVerification } from "../runtime/workflow.js";
+import { runDemo } from "../runtime/workflow.js";
 
 const demo = z.enum(["demo", "resume"]);
 const reservation = z
@@ -18,188 +15,189 @@ const reservation = z
   .regex(/^[1-9]\d*$/)
   .transform(Number)
   .pipe(z.int().positive());
+const demoArgs = z
+  .union([
+    z.tuple([demo, id]),
+    z.tuple([demo, id, z.literal("--queue")]),
+    z.tuple([z.literal("demo"), id, z.literal("--stop-after"), z.enum(stages)]),
+    z.tuple([
+      z.literal("demo"),
+      id,
+      z.literal("--queue"),
+      z.literal("--stop-after"),
+      z.enum(stages),
+    ]),
+    z.tuple([z.literal("preflight"), id, z.enum(["--claude-plan", "--chatgpt"]), reservation]),
+  ])
+  .safeParse(process.argv.slice(2));
 
-const liveFlags =
-  "--case <caseId> [--case <caseId> ...] --profile (claude-plan|chatgpt) --model <model> " +
-  `--budget <micros> [--approve-source <caseId> ...] [--stop-after ${stages.join("|")}]`;
-const usage =
-  `Usage: npm start -- demo <id> [--queue] [--stop-after ${stages.join("|")}]\n` +
-  "       npm start -- resume <id> [--queue]\n" +
-  "       npm start -- preflight <id> (--chatgpt|--claude-plan) <reservationMicros> (live; uses account quota)\n" +
-  `       npm start -- run <runId> ${liveFlags}\n` +
-  "       npm start -- resume <runId> <the same live flags> (live; uses account quota)\n" +
-  `Models: ${Object.entries(liveModels)
-    .map(([profile, models]) => `${profile}: ${models.join(", ")}`)
-    .join("; ")}`;
+const stopStages = z.enum(["investigator", "bisector", "scribe"]);
+const targetMinutes = z
+  .string()
+  .regex(/^[1-9]\d{0,4}$/)
+  .transform(Number)
+  .pipe(z.int().min(1).max(10_080));
 
-const live = z
-  .strictObject({
-    action: z.enum(["run", "resume"]),
-    runId: id,
-    cases: z.array(id).min(1),
-    profile: z.enum(["claude-plan", "chatgpt"]),
-    model: z.string(),
-    budget: reservation.pipe(z.int().min(2)),
-    approved: z.array(id),
-    stopAfter: z.enum(stages).optional(),
-  })
-  .refine((value) => isLiveModel(value.profile, value.model), "Unsupported model for profile")
-  .refine((value) => new Set(value.cases).size === value.cases.length, "Duplicate case")
-  .refine((value) => value.approved.every((caseId) => value.cases.includes(caseId)), {
-    message: "Approved sources must be queued cases",
-  });
-
-function parseLive(argv: string[]) {
-  try {
-    const { positionals, values } = parseArgs({
-      args: argv,
-      allowPositionals: true,
-      options: {
-        case: { type: "string", multiple: true, default: [] },
-        profile: { type: "string" },
-        model: { type: "string" },
-        budget: { type: "string" },
-        "approve-source": { type: "string", multiple: true, default: [] },
-        "stop-after": { type: "string" },
-      },
-    });
-    if (positionals.length !== 2) return undefined;
-    const parsed = live.safeParse({
-      action: positionals[0],
-      runId: positionals[1],
-      cases: values.case,
-      profile: values.profile,
-      model: values.model,
-      budget: values.budget,
-      approved: values["approve-source"],
-      stopAfter: values["stop-after"],
-    });
-    return parsed.success ? parsed.data : undefined;
-  } catch {
-    return undefined;
+function parseLiveArgs(argv: string[]) {
+  if (argv.length < 3) return null;
+  const runId = id.safeParse(argv[1]);
+  if (!runId.success) return null;
+  const caseIds: string[] = [];
+  const reserveIds: string[] = [];
+  let resume = false;
+  let stopAfter: Stage | undefined;
+  let targetMs = 0;
+  let sawStop = false;
+  let sawTarget = false;
+  let sawReserve = false;
+  let index = 2;
+  const firstCase = id.safeParse(argv[index]);
+  if (!firstCase.success || argv[index].startsWith("--")) return null;
+  caseIds.push(firstCase.data);
+  index += 1;
+  while (index < argv.length && !argv[index].startsWith("--")) {
+    const caseId = id.safeParse(argv[index]);
+    if (!caseId.success) return null;
+    caseIds.push(caseId.data);
+    index += 1;
   }
+  while (index < argv.length) {
+    const flag = argv[index++];
+    if (flag === "--resume" && !resume) {
+      resume = true;
+    } else if (flag === "--stop-after" && !sawStop) {
+      const stage = stopStages.safeParse(argv[index++]);
+      if (!stage.success) return null;
+      stopAfter = stage.data;
+      sawStop = true;
+    } else if (flag === "--target-minutes" && !sawTarget) {
+      const minutes = targetMinutes.safeParse(argv[index++]);
+      if (!minutes.success) return null;
+      targetMs = minutes.data * 60_000;
+      sawTarget = true;
+    } else if (flag === "--reserve" && !sawReserve) {
+      if (index >= argv.length || argv[index].startsWith("--")) return null;
+      sawReserve = true;
+      let count = 0;
+      while (index < argv.length && !argv[index].startsWith("--")) {
+        const caseId = id.safeParse(argv[index++]);
+        if (!caseId.success) return null;
+        reserveIds.push(caseId.data);
+        count += 1;
+      }
+      if (count === 0) return null;
+    } else {
+      return null;
+    }
+  }
+  const allIds = [...caseIds, ...reserveIds];
+  if (new Set(allIds).size !== allIds.length || (reserveIds.length > 0 && targetMs === 0))
+    return null;
+  return { runId: runId.data, caseIds, reserveIds, targetMs, resume, stopAfter };
 }
 
-const head = () =>
-  execFileSync(gitExecutable(), ["rev-parse", "HEAD"], { encoding: "utf8" }).trim();
-
-async function runLive(options: z.infer<typeof live>) {
-  const { action, runId, cases, profile, model, budget, approved, stopAfter } = options;
-  const controller = new AbortController();
-  for (const signal of ["SIGINT", "SIGTERM"] as const)
-    process.once(signal, () => controller.abort(new Error(`Stopped by ${signal}`)));
-  const stateDir = resolve("agents/state/live", runId);
-  const casesDir = resolve("cases");
-  const queue = cases.map((caseId) => loadCase(casesDir, caseId));
-  const { workers, services } = liveWorkers({
-    runId,
-    stateDir,
-    // Shared with `investigator/main.js prefetch`, which stores the locked dependencies there.
-    sandboxDir: resolve("agents/state/sandbox"),
-    casesDir,
-    mirrorsDir: resolve("agents/state/mirrors"),
-    approvedSources: approved,
-    signal: controller.signal,
-    progress: (summary) => console.error(`${new Date().toISOString()} ${summary}`),
-  });
+function usage(): void {
   console.error(
-    `Live run with ${profile}/${model}. Source leaves the machine only for: ${approved.join(", ") || "none"}. ` +
-      "Subscription usage is unknown, so the reservation stays open and blocks further model calls.",
-  );
-  const report = await runWithVerification({
-    stateDir,
-    reportsDir: join(stateDir, "reports"),
-    runId,
-    executionSha: head(),
-    resume: action === "resume",
-    stopAfter,
-    queue,
-    workers,
-    driver: liveDriver({ profile, model, runMicros: budget }),
-    services,
-    signal: controller.signal,
-  });
-  const dir = `agents/state/live/${runId}`;
-  console.log(`Private events: ${dir}/${runId}/events.jsonl`);
-  if (!report) {
-    console.log(`Paused after ${stopAfter}. Run npm start -- resume ${runId} with the same flags.`);
-    return;
-  }
-  console.log(`Private reports: ${dir}/reports/${runId}.{json,md}`);
-  console.log(JSON.stringify(report, null, 2));
-}
-
-async function runSample(argv: string[]) {
-  const args = z
-    .union([
-      z.tuple([demo, id]),
-      z.tuple([demo, id, z.literal("--queue")]),
-      z.tuple([z.literal("demo"), id, z.literal("--stop-after"), z.enum(stages)]),
-      z.tuple([
-        z.literal("demo"),
-        id,
-        z.literal("--queue"),
-        z.literal("--stop-after"),
-        z.enum(stages),
-      ]),
-      z.tuple([z.literal("preflight"), id, z.enum(["--claude-plan", "--chatgpt"]), reservation]),
-    ])
-    .safeParse(argv);
-  if (!args.success) {
-    console.error(usage);
-    process.exitCode = 2;
-    return;
-  }
-  const [action, runId] = args.data;
-  const multi = args.data[2] === "--queue";
-  const stopAfter = args.data[2] === "--stop-after" ? args.data[3] : args.data[4];
-  const driver =
-    args.data[0] === "preflight"
-      ? sampleDriver(args.data[3], args.data[2] === "--chatgpt" ? "chatgpt" : "claude-plan")
-      : undefined;
-  const folder = driver ? "preflight" : "demo";
-  const stateDir = resolve("agents/state", folder);
-  if (driver)
-    console.error(
-      "Live Tirion sample: one request. Reservation is not a provider billing cap. Actual charge unknown.",
-    );
-  const report = await runDemo({
-    stateDir,
-    runId,
-    executionSha: head(),
-    resume: action === "resume",
-    stopAfter,
-    workers: fixtureWorkers(runId),
-    driver,
-    queue: [synthetic(runId).RegressionCase],
-    reserve: multi ? [synthetic(runId, "synthetic-reserve").RegressionCase] : [],
-    targetMs: multi ? 60_000 : 0,
-  });
-  console.log(`Synthetic example only. Events: agents/state/${folder}/${runId}/events.jsonl`);
-  if (report)
-    console.log(
-      `Private sample reports: agents/state/${folder}/${runId}/reports/${runId}.{json,md}`,
-    );
-  if (driver && report?.cases[0]?.decision !== "unverified") process.exitCode = 1;
-  console.log(
-    report
-      ? JSON.stringify(report, null, 2)
-      : `Paused after ${stopAfter}. Run npm start -- resume ${runId}${multi ? " --queue" : ""}`,
+    `Usage: npm start -- demo <id> [--queue] [--stop-after ${stages.join("|")}]\n` +
+      "       npm start -- resume <id> [--queue]\n" +
+      "       npm start -- preflight <id> (--chatgpt|--claude-plan) <reservationMicros> (live; uses account quota)\n" +
+      "       npm start -- live <runId> <caseId> [caseId ...] [--resume] [--stop-after investigator|bisector|scribe] [--reserve <caseId> ...] [--target-minutes <n>]\n" +
+      "       npm start -- audit <runId>",
   );
 }
 
 const argv = process.argv.slice(2);
-// A live run always names its cases; a demo resume never does.
-const isLive = argv[0] === "run" || (argv[0] === "resume" && argv.includes("--case"));
-const options = isLive ? parseLive(argv) : undefined;
-if (isLive && !options) {
-  console.error(usage);
+if (argv[0] === "live") {
+  const options = parseLiveArgs(argv);
+  if (!options) {
+    usage();
+    process.exitCode = 2;
+  } else {
+    const controller = new AbortController();
+    const handlers = ["SIGINT", "SIGTERM"] as const;
+    const abort = () => controller.abort();
+    for (const signal of handlers) process.once(signal, abort);
+    try {
+      const report = await runLive({ ...options, signal: controller.signal });
+      const resumeArgs = ["live", options.runId, ...options.caseIds];
+      if (options.reserveIds.length > 0) resumeArgs.push("--reserve", ...options.reserveIds);
+      if (options.targetMs > 0)
+        resumeArgs.push("--target-minutes", String(options.targetMs / 60_000));
+      resumeArgs.push("--resume");
+      console.log(
+        report
+          ? JSON.stringify(report, null, 2)
+          : controller.signal.aborted
+            ? `Interrupted live run ${options.runId}; cleanup completed. Resume with npm start -- ${resumeArgs.join(" ")}`
+            : `Paused live run ${options.runId}; resume with npm start -- ${resumeArgs.join(" ")}`,
+      );
+    } catch {
+      console.error("Live run failed; inspect private run state before retrying.");
+      process.exitCode = 1;
+    } finally {
+      for (const signal of handlers) process.removeListener(signal, abort);
+    }
+  }
+} else if (argv[0] === "audit") {
+  const parsed = z.tuple([z.literal("audit"), id]).safeParse(argv);
+  if (!parsed.success) {
+    usage();
+    process.exitCode = 2;
+  } else {
+    const [, runId] = parsed.data;
+    const eventsFile = join("agents/state/live", runId, "events.jsonl");
+    const reportFile = join("agents/state/live", runId, "reports", `${runId}.json`);
+    try {
+      console.log(JSON.stringify(readAudit(eventsFile, reportFile), null, 2));
+    } catch {
+      console.error("Audit failed; verify the private live-run artifacts.");
+      process.exitCode = 1;
+    }
+  }
+} else if (!demoArgs.success) {
+  usage();
   process.exitCode = 2;
 } else {
+  const [action, runId] = demoArgs.data;
+  const multi = demoArgs.data[2] === "--queue";
+  const stopAfter = demoArgs.data[2] === "--stop-after" ? demoArgs.data[3] : demoArgs.data[4];
+  const driver =
+    demoArgs.data[0] === "preflight"
+      ? sampleDriver(demoArgs.data[3], demoArgs.data[2] === "--chatgpt" ? "chatgpt" : "claude-plan")
+      : undefined;
+  const folder = driver ? "preflight" : "demo";
   try {
-    await (options ? runLive(options) : runSample(argv));
+    const executionSha = execFileSync("git", ["rev-parse", "HEAD"], { encoding: "utf8" }).trim();
+    const stateDir = resolve("agents/state", folder);
+    if (driver)
+      console.error(
+        "Live Tirion sample: one request. Reservation is not a provider billing cap. Actual charge unknown.",
+      );
+    const report = await runDemo({
+      stateDir,
+      runId,
+      executionSha,
+      resume: action === "resume",
+      stopAfter,
+      workers: fixtureWorkers(runId),
+      driver,
+      queue: [synthetic(runId).RegressionCase],
+      reserve: multi ? [synthetic(runId, "synthetic-reserve").RegressionCase] : [],
+      targetMs: multi ? 60_000 : 0,
+    });
+    console.log(`Synthetic example only. Events: agents/state/${folder}/${runId}/events.jsonl`);
+    if (report)
+      console.log(
+        `Private sample reports: agents/state/${folder}/${runId}/reports/${runId}.{json,md}`,
+      );
+    if (driver && report?.cases[0]?.decision !== "unverified") process.exitCode = 1;
+    console.log(
+      report
+        ? JSON.stringify(report, null, 2)
+        : `Paused after ${stopAfter}. Run npm start -- resume ${runId}${multi ? " --queue" : ""}`,
+    );
   } catch (error) {
-    console.error(error instanceof Error ? error.message : isLive ? "Run failed" : "Demo failed");
+    console.error(error instanceof Error ? error.message : "Demo failed");
     process.exitCode = 1;
   }
 }

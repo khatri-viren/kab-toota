@@ -1,9 +1,9 @@
 import { createHash } from "node:crypto";
 import { describe, expect, it } from "vitest";
-import { synthetic } from "../../contracts/fixtures/synthetic.js";
 import { PatchProposal } from "../../contracts/index.js";
-import { FixerError, parseRepair, type RepairInput, repairPrompt } from "../src/fixer/index.js";
+import { synthetic } from "../../contracts/fixtures/synthetic.js";
 import { MAX_PROMPT_BYTES } from "../src/integrations/tirion/index.js";
+import { FixerError, parseRepair, type RepairInput, repairPrompt } from "../src/fixer/index.js";
 
 const sourceText = "export function add(a, b) {\n  return a - b;\n}\n";
 const testText =
@@ -240,14 +240,15 @@ describe("trusted input validation", () => {
       source: { path: source, content: sourceText },
       test: { path: test, content: testText },
     });
-  it("accepts simple js/ts paths, including top-level ones", () => {
+  it("accepts simple js/ts paths", () => {
     expect(() =>
       repairPrompt(files("src/lib/add-two.ts", "tests/lib/add_two.test.ts")),
     ).not.toThrow();
-    expect(() => repairPrompt(files("mustache.js", "test/partial-test.js"))).not.toThrow();
   });
   it("rejects wrong directories, traversal, symlink-ish and odd paths", () => {
     const sources = [
+      "tests/add.js",
+      "add.js",
       "src/add.json",
       "src/add.mjs",
       "src/../add.js",
@@ -264,7 +265,12 @@ describe("trusted input validation", () => {
       "",
     ];
     for (const path of sources) rejects(() => repairPrompt(files(path, "tests/add.test.js")));
-    for (const path of ["tests/../src/a.js", "tests/.git.js", ".github/a.test.js"]) {
+    for (const path of [
+      "src/add.test.js",
+      "tests/../src/a.js",
+      "test/add.test.js",
+      "tests/.git.js",
+    ]) {
       rejects(() => repairPrompt(files("src/add.js", path)));
     }
     rejects(() => repairPrompt(files("src/add.js", "src/add.js")));

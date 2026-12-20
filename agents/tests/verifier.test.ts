@@ -1,7 +1,7 @@
 import { createHash } from "node:crypto";
 import { describe, expect, it, vi } from "vitest";
-import { synthetic } from "../../contracts/fixtures/synthetic.js";
 import { type PatchProposal, VerificationResult } from "../../contracts/index.js";
+import { synthetic } from "../../contracts/fixtures/synthetic.js";
 import { parseRepair, type RepairInput } from "../src/fixer/index.js";
 import {
   FEEDBACK,
@@ -12,8 +12,8 @@ import {
   type StepName,
   type StepOutcome,
   type StepRequest,
-  VerifierError,
   type VerifyInput,
+  VerifierError,
   verifyPatch,
 } from "../src/verifier/index.js";
 
@@ -239,8 +239,12 @@ describe("identity and artifact rechecks", () => {
     ],
     ["a wrong-attempt ref", () => ({ proposal: { ...proposed, attempt: 2 } })],
     [
-      "identical source and test paths",
-      () => ({ approved: { source: approved.test, test: approved.test } }),
+      "a source path in tests",
+      () => ({ approved: { source: "tests/add.js", test: approved.test } }),
+    ],
+    [
+      "a test path in src",
+      () => ({ approved: { source: approved.source, test: "src/add.test.js" } }),
     ],
     ["a traversal path", () => ({ approved: { source: "src/../add.js", test: approved.test } })],
     ["an absolute path", () => ({ approved: { source: "/src/add.js", test: approved.test } })],

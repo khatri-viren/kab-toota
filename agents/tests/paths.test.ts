@@ -1,5 +1,5 @@
 import { join, resolve } from "node:path";
-import { expect, it } from "vitest";
+import { expect, it, vi } from "vitest";
 import { within } from "../src/execution/files.js";
 import { gitExecutable } from "../src/git/command.js";
 
@@ -15,4 +15,19 @@ it("keeps resolved paths inside their base", () => {
 
 it("runs Git from an absolute system path", () => {
   expect(gitExecutable()).toMatch(/^\/.*\/git$/);
+});
+
+it("fails explicitly when no system Git is available instead of searching PATH", async () => {
+  vi.resetModules();
+  vi.doMock("node:fs", () => ({ existsSync: () => false }));
+  try {
+    const command = await import("../src/git/command.js");
+    expect(() => command.gitExecutable()).toThrow(/Git not found/);
+    await expect(command.git(["rev-parse", "HEAD"], { cwd: process.cwd() })).rejects.toMatchObject({
+      code: "git_failed",
+    });
+  } finally {
+    vi.doUnmock("node:fs");
+    vi.resetModules();
+  }
 });

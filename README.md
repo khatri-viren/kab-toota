@@ -1,6 +1,6 @@
 # Kab Toota? — When did this break?
 
-Kab Toota is being built to identify which commit introduced a regression in a permitted repository. The investigation engine runs on real repositories in isolated containers, and `npm start -- run` connects it, the Fixer and the Verifier to the Omega workflow; that path has not yet completed on a real case. The demo below still uses synthetic workers. This is not a completed system: it does not yet produce qualifying evidence or provide a dashboard.
+Kab Toota is being built to identify which commit introduced a regression in a permitted repository. A diagnosis-only live CLI now connects the investigator to the Omega journal and report flow, using local case manifests, mirrors and isolated containers. Repair, verification and live target scanning are not connected to this CLI. This is not a completed system and does not provide qualifying evidence or a dashboard.
 
 ## Synthetic offline demo
 
@@ -39,42 +39,35 @@ npm start -- preflight <run-id> --claude-plan <reservationMicros>
 
 A live ChatGPT OAuth check produced separate test and implementation diffs for the synthetic addition example. The Claude route has only been mock-tested. Neither is qualifying evidence.
 
-## Investigate a case
+## Live diagnosis CLI and audit
 
-This runs the Investigator and Bisector on one case from [`cases/`](cases/README.md), without Omega or a model. It needs Docker on a local socket and the pinned image. Target code runs only in containers: non-root, read-only root, no network, no host files except the case's own repro, and bounded CPU, memory, processes, disk and time.
+This CLI runs only the Investigator and Bisector for reviewed manifests in [`cases/`](cases/README.md); it does not invoke a model, Fixer, verifier, scanner or upload by default. It needs Docker on a local socket, the manifest's pinned image, and a full bare mirror at `agents/state/mirrors/<caseId>.git`. Prepare the permitted case and mirror separately; the CLI does not clone repositories or prefetch dependencies. Target code runs in the configured isolated containers.
 
-```sh
-docker pull node:24.8.0-alpine
-npm run build
-node dist/agents/src/investigator/main.js run <caseId> --run <runId>
-```
-
-The repository is read from a full bare clone at `agents/state/mirrors/<caseId>.git`, or from `--repo <path>`. If a case has locked dependencies, run the same command with `prefetch` instead of `run` first; it is the only step with network access.
-
-Running the command again with the same run ID resumes after an interruption, including `kill -9`. Completed probes are not repeated. The result goes to stdout and `agents/state/results/<runId>/`:
-
-| Verdict | Meaning |
-|---|---|
-| `identified` | The commit failed and its parent passed, each twice, with no sign of the failure coming and going. |
-| `ambiguous` | Only a set of candidates is supported: commits could not be tested, the failure is not continuous, or time ran out. |
-| `flaky` | Repeating the same test gave a different result. |
-| `invalid` | The endpoints, failure signature or history do not match the case. |
-| `untestable` | An endpoint does not build, times out or cannot run in the sandbox. |
-
-Only a failure with the expected signature counts as bad. Other failures, broken builds and timeouts are skips. Bisecting follows the first-parent line, so a culprit can be a merge commit.
-
-### Run the whole pipeline on a case
-
-`run` takes cases through the Investigator, Bisector, Fixer, Verifier and Scribe with Omega. It needs the mirrors, prefetched dependencies and Docker as above, and Tirion on the runner. The Fixer only sends a case's two files from `cases/<caseId>/repair.json` to the model when you pass `--approve-source <caseId>`; otherwise the case reports `source_not_approved` (or `no_repair_config`). The model must be one of `claude-opus-5`, `claude-opus-5-5`, `claude-sonnet-5-5` (`--profile claude-plan`) or `gpt-6-luna` (`--profile chatgpt`); there is no fallback.
+For example, the case ID below is in the manifest `cases/mustache-indented-partial-lambda.json`. From this directory, after dependencies are installed and the CLI is built:
 
 ```sh
 npm run build
-npm start -- run <runId> --case <caseId> [--case <caseId> ...] --profile claude-plan \
-  --model claude-opus-5 --budget <micros> [--approve-source <caseId> ...] [--stop-after <stage>]
-npm start -- resume <runId> <the same flags>
+npm start -- live mustache-diagnosis-01 mustache-indented-partial-lambda
 ```
 
-A `resume` with `--case` resumes a live run; without it, it resumes a demo. Resuming needs the same cases, profile, model and budget. State is private under `agents/state/live/<runId>/` and the reports go to `agents/state/live/<runId>/reports/<runId>.{json,md}`. Each model call reserves half of `--budget`. Subscription usage is never known, so that reservation stays open and blocks any further model call in the run: in practice one Fixer attempt per run. No target scanner is connected, so a repaired case is at best `unverified`.
+Use a fresh, unique run ID. Optionally use `--stop-after investigator`, `--stop-after bisector`, or `--stop-after scribe` to pause at a stage. Resume an interrupted or intentionally paused run using the same ID, ordered case list, reserve list and target window, adding `--resume`; do not start a second writer for the same run. For a queue with a reserve case, set a positive selection window (minutes):
+
+```sh
+npm start -- live mustache-queue-01 mustache-indented-partial-lambda --reserve underscore-shuffle-string --target-minutes 120
+npm start -- live mustache-queue-01 mustache-indented-partial-lambda --reserve underscore-shuffle-string --target-minutes 120 --resume
+```
+
+`--target-minutes` is the window for selecting queued cases, not a hard total-run deadline; a selected reserve case is allowed to finish after the window. Each active case has a 90-minute deadline, and an expired investigation may be unresolved. SIGINT/SIGTERM requests cancellation and cleanup. Wait for the process to exit before resuming. If state is corrupt, inputs/fingerprint changed, or another process holds the journal lock, stop and inspect private state rather than deleting it or starting over with that ID. A new ID starts a new run, not a continuation.
+
+The private journal and event export are under `agents/state/live/<runId>/` (`journal.json`, `events.jsonl`); reports are `agents/state/live/<runId>/reports/<runId>.json` and `.md`. Keep these local and review/sanitize before sharing. After a report exists, the read-only audit command is:
+
+```sh
+npm start -- audit mustache-diagnosis-01
+```
+
+Audit reads `events.jsonl` and the JSON report from those locations. Its structural criteria include at least six uninterrupted hours, no event gap over 30 minutes, and required stage evidence. Its `eligibleForHumanReview` result means only that the exports are internally consistent against those criteria; it does not verify the actual diagnosis, artifacts, costs, permissions or claims. In particular, this diagnosis-only flow lacks fixer and verifier stages, so it cannot pass the audit's full repair-stage requirement. Audit output is not certification, and no completed certification is claimed.
+
+The standalone `node dist/agents/src/investigator/main.js run <caseId> --run <runId>` remains available for one-case investigation without Omega. See [`cases/README.md`](cases/README.md) for manifest and mirror preparation, and `agents/state/results/<runId>/` for its result. Only the expected failure signature counts as bad; unrelated failures, broken builds and timeouts are skips. Bisecting follows the first-parent line, so a culprit can be a merge commit.
 
 Scoring is blind. Freeze the results first; only then can the answer key be opened:
 
@@ -85,7 +78,7 @@ node dist/agents/src/evaluation/main.js score predictions.json <answerKey>
 
 ## Actual work remaining
 
-- Connect the investigation engine to the Omega workflow in place of the synthetic Investigator and Bisector.
+- Extend the diagnosis-only CLI into the complete Omega repair and verification workflow; the current live CLI runs Investigator and Bisector only.
 - Connect the [verification and reporting backend](BACKEND.md) to the isolated executor and trusted target scanner, then exercise interruption and recovery on an authorized case. The web experience remains separate.
 - Confirm the event gate with organizers and recheck the [product scan](https://sonarcloud.io/dashboard?id=khatri-viren_kab-toota&branch=main) on the final submission SHA. See [reviewed PR scans](BACKEND.md#product-ci-setup) for how to run Sonar from `main`. A passing product scan is not a live target scan or a qualifying overnight run.
 
