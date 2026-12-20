@@ -142,6 +142,8 @@ export async function runLive(options: LiveOptions, environment: LiveEnvironment
 export interface RepairPaths {
   source: string;
   test: string;
+  /** Reviewed marker that the Fixer's regression test must print on the bad base. */
+  failureSignature: string;
 }
 
 export interface LiveVerifiedEnvironment extends LiveEnvironment {
@@ -302,10 +304,16 @@ export async function runLiveVerified(
   for (const caseId of queued) {
     if (withoutRepair.has(caseId)) continue;
     const approved = options.repairPaths[caseId];
-    if (!Object.hasOwn(options.repairPaths, caseId) || !validRepairPaths(approved)) {
+    if (
+      !Object.hasOwn(options.repairPaths, caseId) ||
+      !validRepairPaths(approved) ||
+      typeof approved.failureSignature !== "string" ||
+      approved.failureSignature.length === 0 ||
+      approved.failureSignature.trim() !== approved.failureSignature
+    ) {
       throw new Error(`Missing or unapproved repair paths for case ${caseId}`);
     }
-    paths.set(caseId, { source: approved.source, test: approved.test });
+    paths.set(caseId, { ...approved });
   }
   if (Object.keys(options.repairPaths).some((caseId) => !paths.has(caseId))) {
     throw new Error("Repair paths name a case that is not queued");
@@ -360,7 +368,13 @@ export async function runLiveVerified(
     const signal = context.signal ?? new AbortController().signal;
     let files: Pick<RepairInput, "source" | "test">;
     try {
-      files = await loadFiles(item, mirror(item), approvedFor(item.caseId), signal);
+      const approved = approvedFor(item.caseId);
+      files = await loadFiles(
+        item,
+        mirror(item),
+        { source: approved.source, test: approved.test },
+        signal,
+      );
     } catch (error) {
       // Cancellation, a missing mirror and Git faults propagate, so the operator can repair the
       // environment and resume the same run. Only deterministic input problems fail the case.
@@ -370,7 +384,17 @@ export async function runLiveVerified(
       throw error;
     }
     const extra = await loadContext(item, mirror(item), investigation, signal);
-    return generateRepair({ investigation, attempt, feedback, ...files, context: extra }, context);
+    return generateRepair(
+      {
+        investigation,
+        attempt,
+        feedback,
+        ...files,
+        failureSignature: approvedFor(item.caseId).failureSignature,
+        context: extra,
+      },
+      context,
+    );
   };
 
   return runWithVerification({

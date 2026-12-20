@@ -194,7 +194,11 @@ export async function runVerifiedLive(
       testCommand: config.testCommand,
       failureSignature: config.failureSignature,
     };
-    repairPaths[caseId] = { source: config.source, test: config.test };
+    repairPaths[caseId] = {
+      source: config.source,
+      test: config.test,
+      failureSignature: config.failureSignature,
+    };
   }
   const manifests = new Map<string, RegressionCase>(
     repair.approveSource.map((caseId) => [caseId, loadCase(casesDir, caseId)]),

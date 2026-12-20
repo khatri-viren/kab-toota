@@ -25,6 +25,7 @@ function input(over: Partial<RepairInput> = {}): RepairInput {
     feedback: null,
     source: { path: "src/add.js", content: sourceText },
     test: { path: "tests/add.test.js", content: testText },
+    failureSignature: "REPRO_ADD_UNCHANGED",
     ...over,
   };
 }
@@ -79,6 +80,7 @@ describe("repairPrompt", () => {
     expect(prompt).not.toContain('"verifierFeedback": "');
     expect(prompt).toContain('"find"');
     expect(prompt).toContain("reported symptom's exact failure signature");
+    expect(prompt).toContain('"failureSignature": "REPRO_ADD_UNCHANGED"');
     expect(prompt).toContain("test file may be the source of a mistaken expectation or fixture");
     expect(prompt).toContain("use its expected and actual values to diagnose the failure");
     expect(prompt).toContain("() => (text) => ...");

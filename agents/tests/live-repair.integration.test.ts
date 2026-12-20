@@ -23,6 +23,7 @@ import { createRepository } from "./support/repository.js";
 const runId = "live-verified";
 const SOURCE = "src/calc.js";
 const TEST = "tests/calc.test.js";
+const FAILURE_SIGNATURE = "REPRO_CLEAR_UNCHANGED";
 const TEST_BODY = 'import { calc } from "../src/calc.js";\ncalc();\n';
 const LATER = "LATER_COMMIT_ANSWER";
 
@@ -182,7 +183,7 @@ function options(
     signal: new AbortController().signal,
     driver,
     services,
-    repairPaths: Object.fromEntries(caseIds.map((c) => [c, { source: SOURCE, test: TEST }])),
+    repairPaths: Object.fromEntries(caseIds.map((c) => [c, { source: SOURCE, test: TEST, failureSignature: FAILURE_SIGNATURE }])),
     ...extra,
   };
 }
@@ -214,6 +215,7 @@ describe("verified live run", () => {
     expect(prompt).not.toContain(LATER);
     // The culprit's own change, parent to culprit, is the model's view of what broke.
     expect(prompt).toContain('"introducingChange": "diff --git a/src/calc.js b/src/calc.js');
+    expect(prompt).toContain(`"failureSignature": "${FAILURE_SIGNATURE}"`);
     expect(prompt).toContain('"introducedBy": "');
     expect(prompt).toContain('"passingParent": "');
     expect(prompt).toContain("+export const calc = () => 5; // clear");
@@ -307,7 +309,9 @@ describe("verified live run", () => {
     const services = servicesFor();
     const report = await runLiveVerified(
       options(["clear"], driver, services, {
-        repairPaths: { clear: { source: "src/absent.js", test: TEST } },
+        repairPaths: {
+          clear: { source: "src/absent.js", test: TEST, failureSignature: FAILURE_SIGNATURE },
+        },
       }),
       environment(newFake()),
     );
@@ -427,15 +431,15 @@ describe("opt-in guards", () => {
       "src/calc.sh",
       TEST,
     ]) {
-      await expect(run({ repairPaths: { clear: { source: bad, test: TEST } } })).rejects.toThrow(
+      await expect(run({ repairPaths: { clear: { source: bad, test: TEST, failureSignature: FAILURE_SIGNATURE } } })).rejects.toThrow(
         /approved repair paths/,
       );
     }
     await expect(
       run({
         repairPaths: {
-          clear: { source: SOURCE, test: TEST },
-          extra: { source: SOURCE, test: TEST },
+          clear: { source: SOURCE, test: TEST, failureSignature: FAILURE_SIGNATURE },
+          extra: { source: SOURCE, test: TEST, failureSignature: FAILURE_SIGNATURE },
         },
       }),
     ).rejects.toThrow(/not queued/);
@@ -446,7 +450,9 @@ describe("opt-in guards", () => {
     await expect(
       run({
         resume: true,
-        repairPaths: { clear: { source: "src/other.js", test: TEST } },
+        repairPaths: {
+          clear: { source: "src/other.js", test: TEST, failureSignature: FAILURE_SIGNATURE },
+        },
       }),
     ).rejects.toThrow(/fingerprint/);
   }, 60_000);

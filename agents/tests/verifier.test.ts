@@ -29,6 +29,7 @@ const candidate = "4".repeat(40);
 function repair(attempt: 1 | 2 = 1) {
   const repairInput: RepairInput = {
     investigation: synthetic("run-1").InvestigationResult,
+    failureSignature: "REPRO_ADD_UNCHANGED",
     attempt,
     feedback: attempt === 2 ? "Preserve existing behavior." : null,
     source: { path: approved.source, content: sourceText },

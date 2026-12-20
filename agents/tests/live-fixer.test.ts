@@ -196,6 +196,7 @@ describe("loadRepairFiles", () => {
       investigation: synthetic("run-1").InvestigationResult,
       attempt: 1,
       feedback: null,
+      failureSignature: "REPRO_LIB_UNCHANGED",
       ...files,
     });
     expect(prompt).toContain("src/lib.js");

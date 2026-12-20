@@ -86,6 +86,7 @@ const item: RegressionCase = {
 const TEST_PATH = "tests/regression.test.js";
 const SIGNATURE = "expected 2, received 0";
 const TEST_COMMAND = ["node", "--test", TEST_PATH];
+const TEST_COMMAND_TEMPLATE = ["node", "--test", "{test}"];
 
 const operations: Record<StepName, string> = {
   ...{ baseline: "suite", red: "test", green: "test", repro: "repro", suite: "suite" },
@@ -126,7 +127,7 @@ function configure(config: Record<string, unknown> = {}): void {
 function create(options: Partial<StepExecutorOptions> = {}) {
   return createStepExecutor({
     ...{ runId: "run-1", stateDir, caseFiles: () => caseDir, source },
-    ...{ testCommand: TEST_COMMAND, failureSignature: SIGNATURE },
+    ...{ testCommand: TEST_COMMAND_TEMPLATE, failureSignature: SIGNATURE },
     docker: join(root, "fake/docker.cjs"),
     ...options,
   });
@@ -233,6 +234,7 @@ test("only the reviewed signature makes a red run the expected bug", async () =>
   const expected = await execute(item, request("red"), context());
   expect(expected).toMatchObject({ status: "failed", kind: "expected" });
   expect(expected.diffSha256).toEqual(request("red").diffSha256);
+  expect(runs().at(-1)).toContain(TEST_PATH);
   expect(JSON.stringify(expected)).not.toContain("AssertionError");
 
   configure({ run: { exitCode: 1, stdout: "SyntaxError: nope\n" } });
@@ -314,7 +316,7 @@ test("the test must be independent and the suite must not be the repro", async (
   expect((await missing(item, request("green"), context())).status).toBe("error");
   // Placeholders are replaced with the approved path.
   const before = runs().length;
-  const placeholder = create({ testCommand: ["node", "--test", "{test}"] });
+  const placeholder = create({ testCommand: TEST_COMMAND_TEMPLATE });
   expect((await placeholder(item, request("green"), context())).status).toBe("passed");
   expect(runs()[before + 1].slice(2)).toEqual(TEST_COMMAND);
 

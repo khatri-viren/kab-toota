@@ -34,7 +34,10 @@ export function fixtureWorkers(runId: string): DemoWorkers {
     investigator: async () => true,
     bisector: async (item) => synthetic(runId, item.caseId).InvestigationResult,
     fixer: (investigation, attempt, feedback, context) =>
-      generateRepair({ investigation, attempt, feedback, source, test }, context),
+      generateRepair(
+        { investigation, attempt, feedback, source, test, failureSignature: "REPRO_ADD_UNCHANGED" },
+        context,
+      ),
     verifier: (patch, context) =>
       verifyWithProgress(
         patch,

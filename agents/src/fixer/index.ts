@@ -20,6 +20,8 @@ import { validRepairPath } from "./paths.js";
 
 export interface RepairInput {
   investigation: InvestigationResult;
+  /** Reviewed case-specific symptom marker required to recognize the red run. */
+  failureSignature: string;
   attempt: number;
   /** Null on attempt 1; actionable verifier feedback on attempt 2. */
   feedback: string | null;
@@ -124,6 +126,7 @@ interface Checked {
   test: { path: string; content: string };
   symptom: string | null;
   culpritDiff: string | null;
+  failureSignature: string;
 }
 
 /** Optional context text: null when absent, withheld unless small and clean. */
@@ -196,8 +199,21 @@ function check(input: RepairInput): Checked {
   const source = checkFile(input.source, "source");
   const test = checkFile(input.test, "test");
   if (source.path === test.path) fail("files are not distinct");
+  const failureSignature = input.failureSignature;
+  if (
+    typeof failureSignature !== "string" ||
+    failureSignature.length === 0 ||
+    failureSignature.length > 512 ||
+    failureSignature.trim() !== failureSignature ||
+    unsafeChars(failureSignature, "") ||
+    !wellFormed(failureSignature) ||
+    hasSecret(failureSignature)
+  ) {
+    fail("failure signature");
+  }
   return {
     investigation,
+    failureSignature,
     attempt: attempt as 1 | 2,
     feedback: note,
     source,
@@ -221,6 +237,7 @@ function buildPrompt(c: Checked, culpritDiff: string | null): string {
     introducedBy: inv.culprit,
     passingParent: inv.parent,
     symptom: c.symptom,
+    failureSignature: c.failureSignature,
     failureSeenAtBad: observation(inv),
     introducingChange: culpritDiff,
     verifierFeedback: c.feedback,
