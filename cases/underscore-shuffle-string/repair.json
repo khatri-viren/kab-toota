@@ -1,0 +1,6 @@
+{
+  "source": "underscore.js",
+  "test": "test/utility.js",
+  "testCommand": ["node", "--require", "/case/node-global.cjs", "node_modules/qunit-cli/bin/qunit-cli", "{test}"],
+  "failureSignature": "REPRO_SHUFFLE_STRING_UNCHANGED"
+}

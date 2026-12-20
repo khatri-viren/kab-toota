@@ -1,0 +1,6 @@
+{
+  "source": "lib/js-yaml/loader.js",
+  "test": "test/10-loader.js",
+  "testCommand": ["node", "node_modules/mocha/bin/_mocha", "--reporter", "spec", "{test}"],
+  "failureSignature": "REPRO_LEADING_BLANK_LINES_DROPPED"
+}

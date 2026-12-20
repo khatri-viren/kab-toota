@@ -1,0 +1,6 @@
+{
+  "source": "src/duration.js",
+  "test": "test/duration/math.test.js",
+  "testCommand": ["npm", "test", "--", "--runInBand", "{test}"],
+  "failureSignature": "REPRO_DURATION_MINUS_INCORRECT"
+}

@@ -1,0 +1,6 @@
+{
+  "source": "src/geometries/ExtrudeGeometry.js",
+  "test": "test/unit/src/geometries/ExtrudeGeometry.tests.js",
+  "testCommand": ["npm", "run", "test-unit", "--", "{test}"],
+  "failureSignature": "REPRO_EXTRUDE_CAPS_MISSING"
+}
