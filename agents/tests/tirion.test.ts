@@ -304,7 +304,7 @@ describe("runTirion", () => {
       req({ prompt: "  /help" }),
       req({ prompt: "\n@input" }),
       req({ prompt: "a\0b" }),
-      req({ prompt: "x".repeat(200 * 1024) }),
+      req({ prompt: "x".repeat(300 * 1024) }),
       req({ timeoutSeconds: 0 }),
       req({ timeoutSeconds: 1.5 }),
       req({ timeoutSeconds: 901 }),

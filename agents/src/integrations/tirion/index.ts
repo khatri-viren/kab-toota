@@ -15,7 +15,7 @@ export const TIRION_TIMEOUT_EXIT_CODE = 143;
 /** Plan §11: at most 15 minutes per Tirion call. */
 export const MAX_TIMEOUT_SECONDS = 15 * 60;
 export const DEFAULT_MAX_OUTPUT_BYTES = 1024 * 1024;
-export const MAX_PROMPT_BYTES = 128 * 1024;
+export const MAX_PROMPT_BYTES = 256 * 1024;
 const DEFAULT_KILL_GRACE_MS = 10_000;
 
 export const sampleModels = { "claude-plan": "claude-sonnet-5-5", chatgpt: "gpt-6-luna" } as const;

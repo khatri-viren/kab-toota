@@ -49,7 +49,7 @@ export class LiveFixerError extends Error {
 }
 
 /** Same ceiling the fixer enforces on each file. */
-const MAX_FILE_BYTES = 24 * 1024;
+const MAX_FILE_BYTES = 64 * 1024;
 /** Same ceiling the fixer enforces on the culprit's diff. */
 const MAX_CULPRIT_DIFF_BYTES = 16 * 1024;
 const MAX_REPRO_BYTES = 64 * 1024;
@@ -148,7 +148,7 @@ async function readBlob(
  *
  * `repository` is a local bare mirror path (not the manifest's remote URL, which is never used).
  * `paths` must satisfy the approved path policy; any other value is rejected before Git runs.
- * Content is only checked for being non-empty UTF-8 text of at most 24 KiB: `repairPrompt` still
+ * Content is only checked for being non-empty UTF-8 text of at most 64 KiB: `repairPrompt` still
  * applies its own line-ending, secret and control-character checks. Aborting rejects with the
  * signal's reason and removes the temporary restricted history.
  */

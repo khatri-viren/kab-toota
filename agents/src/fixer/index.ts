@@ -42,7 +42,7 @@ export class FixerError extends Error {
   }
 }
 
-const MAX_FILE_BYTES = 24 * 1024;
+const MAX_FILE_BYTES = 64 * 1024;
 const MAX_FILE_LINES = 2000;
 const MAX_RESPONSE_BYTES = 128 * 1024;
 const MAX_EDITS = 8;

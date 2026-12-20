@@ -102,7 +102,7 @@ beforeAll(() => {
         "src/lib.js": LIB,
         "src/deep/a/b.ts": "export const b = 1;\n",
         "src/empty.js": "",
-        "src/big.js": `// ${"x".repeat(25 * 1024)}\n`,
+        "src/big.js": `// ${"x".repeat(64 * 1024)}\n`,
         "src/binary.js": Buffer.from([0x61, 0x00, 0x62, 0x0a]),
         "src/latin1.js": Buffer.from([0x63, 0xff, 0xfe, 0x0a]),
         "src/link.js": { mode: "120000", data: "lib.js" },

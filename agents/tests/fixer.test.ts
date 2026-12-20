@@ -113,18 +113,18 @@ describe("repairPrompt", () => {
       rejects(() => repairPrompt(input({ context } as never)));
     }
   });
-  it("drops the culprit diff rather than refusing when the files fill the prompt", () => {
-    const worst = `${'"\\'.repeat(5)}${'"'.repeat(2)}\n`.repeat(2000).slice(0, 24 * 1024 - 1);
-    const content = `${worst.slice(0, -1)}\n`;
+  it("accepts a 64 KiB file made mostly of JSON-escaped characters", () => {
+    // A file made mostly of quotes and backslashes doubles in JSON encoding.
+    const content = `${'"\\'.repeat(32 * 1024 - 1)}"\n`;
     const prompt = repairPrompt(
       input({
         source: { path: "src/a.js", content },
-        test: { path: "tests/a.test.js", content },
+        test: { path: "tests/a.test.js", content: testText },
         context: { symptom: "s".repeat(1000), culpritDiff: '"\\'.repeat(5000) },
       }),
     );
+    expect(Buffer.byteLength(content)).toBe(64 * 1024);
     expect(Buffer.byteLength(prompt)).toBeLessThanOrEqual(MAX_PROMPT_BYTES);
-
   });
   it("includes actionable feedback on the second attempt and withholds unsafe observations", () => {
     expect(
@@ -139,15 +139,31 @@ describe("repairPrompt", () => {
     expect(prompt).toContain("(withheld)");
     expect(prompt).not.toContain("xxxxx");
   });
-  it("keeps worst-case maximum inputs under the Tirion prompt limit", () => {
-    const worst = `${'"\\'.repeat(5)}${'"'.repeat(2)}\n`.repeat(2000).slice(0, 24 * 1024 - 1);
-    const content = `${worst.slice(0, -1)}\n`;
+  it("accepts two 64 KiB ordinary files in a prompt under the expanded Tirion limit", () => {
+    // One long line per file stays below MAX_FILE_LINES while exercising the byte ceiling.
+    const source = `${"s".repeat(64 * 1024 - 1)}\n`;
+    const test = `${"t".repeat(64 * 1024 - 1)}\n`;
     const prompt = repairPrompt(
       input({
-        source: { path: "src/a.js", content },
-        test: { path: "tests/a.test.js", content },
+        source: { path: "src/a.js", content: source },
+        test: { path: "tests/a.test.js", content: test },
       }),
     );
+    expect(Buffer.byteLength(source)).toBe(64 * 1024);
+    expect(Buffer.byteLength(test)).toBe(64 * 1024);
+    expect(Buffer.byteLength(prompt)).toBeLessThanOrEqual(MAX_PROMPT_BYTES);
+  });
+  it("fits an ordinary 60 KiB source plus 20 KiB test in the Tirion prompt", () => {
+    const source = `${`// ${"ordinary-source ".repeat(4000)}\n`.slice(0, 60 * 1024 - 1)}\n`;
+    const test = `${`// ${"ordinary-test ".repeat(2000)}\n`.slice(0, 20 * 1024 - 1)}\n`;
+    const prompt = repairPrompt(
+      input({
+        source: { path: "src/a.js", content: source },
+        test: { path: "tests/a.test.js", content: test },
+      }),
+    );
+    expect(Buffer.byteLength(source)).toBe(60 * 1024);
+    expect(Buffer.byteLength(test)).toBe(20 * 1024);
     expect(Buffer.byteLength(prompt)).toBeLessThanOrEqual(MAX_PROMPT_BYTES);
   });
 });
@@ -300,7 +316,7 @@ describe("parseRepair", () => {
       `${fixedSource.slice(0, -1)}\ud800\n`,
       `${fixedSource}${secret}`,
       `${fixedSource}// /Users/someone/work\n`,
-      `${fixedSource}${"x".repeat(25 * 1024)}\n`,
+      `${fixedSource}${"x".repeat(64 * 1024)}\n`,
       `${fixedSource}${"\n".repeat(2100)}`,
     ];
     for (const source of unsafe) rejects(() => parseRepair(input(), answer(source)));
@@ -395,7 +411,7 @@ describe("trusted input validation", () => {
       "a\u0001\n",
       "\ufeffa\n",
       "a\ud800\n",
-      `${"x".repeat(25 * 1024)}\n`,
+      `${"x".repeat(64 * 1024)}\n`,
     ]) {
       if (text === "\n") expect(() => repairPrompt(content(text))).not.toThrow();
       else rejects(() => repairPrompt(content(text)));
