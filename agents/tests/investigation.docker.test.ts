@@ -5,6 +5,7 @@ import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import type { Investigation } from "../src/bisector/index.js";
+import { createEvidenceStore } from "../src/execution/evidence.js";
 import { createRepository } from "./support/repository.js";
 
 const MAIN = resolve("dist/agents/src/investigator/main.js");
@@ -136,6 +137,19 @@ describe.skipIf(process.env.KAB_DOCKER !== "1")("engine on real sandboxes", () =
     const reference = await run("killed", "reference");
     expect(reference.investigation?.result.culprit).toBe(commits[7]);
 
+    // Equal execution records may hash to the same reference, depending on timings. Compare
+    // verified commit/operation/outcome identities, not the number of distinct hashes.
+    const savedEvidence = async (state: string, value?: Investigation) => {
+      if (!value) throw new Error("Expected a completed investigation");
+      const store = await createEvidenceStore(join(root, state, "sandbox", "evidence"));
+      const records = await Promise.all(value.result.evidenceRefs.map((ref) => store.get(ref)));
+      return new Set(
+        records.map(({ commit, operation, exitCode }) => `${commit}:${operation}:${exitCode}`),
+      );
+    };
+    const referenceEvidence = await savedEvidence("reference", reference.investigation);
+    expect(referenceEvidence.size).toBeGreaterThan(0);
+
     const kills: [string, (line: string, testing: number) => boolean][] = [
       ["endpoint-build", (line, n) => n === 2 && line.includes("Running build")],
       ["probe-repro", (line, n) => n === 6 && line.includes("Running repro")],
@@ -148,9 +162,10 @@ describe.skipIf(process.env.KAB_DOCKER !== "1")("engine on real sandboxes", () =
       const strip = (value?: Investigation) => ({
         ...value?.result,
         durationMs: 0,
-        evidenceRefs: value?.result.evidenceRefs.length,
+        evidenceRefs: [],
       });
       expect(strip(resumed.investigation)).toEqual(strip(reference.investigation));
+      expect(await savedEvidence(state, resumed.investigation)).toEqual(referenceEvidence);
       expect([...killed.tested, ...resumed.tested]).toEqual(reference.tested);
       expect(containers()).toBe("");
     }
