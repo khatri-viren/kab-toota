@@ -1,0 +1,31 @@
+{
+  "schemaVersion": 1,
+  "caseId": "luxon-duration-minus",
+  "repository": "https://github.com/moment/luxon.git",
+  "good": "88959de69002626ce506aefd3783d150d185f0b2",
+  "bad": "9575754ac190cf7bed5776b02f5616d549a6b112",
+  "runtime": "node@24.8.0",
+  "build": [
+    "npm",
+    "run",
+    "build"
+  ],
+  "repro": [
+    "node",
+    "-r",
+    "@babel/register",
+    "/case/repro.cjs"
+  ],
+  "suite": [
+    "env",
+    "TZ=America/New_York",
+    "npm",
+    "test",
+    "--",
+    "--runInBand",
+    "test/duration",
+    "test/datetime/diff.test.js"
+  ],
+  "failureSignature": "REPRO_DURATION_MINUS_INCORRECT",
+  "timeoutMs": 60000
+}
