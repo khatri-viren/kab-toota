@@ -78,6 +78,8 @@ describe("repairPrompt", () => {
     expect(prompt).toContain("expected 2, received 0");
     expect(prompt).not.toContain('"verifierFeedback": "');
     expect(prompt).toContain('"find"');
+    expect(prompt).toContain("reported symptom's exact failure signature");
+    expect(prompt).toContain("() => (text) => ...");
     expect(prompt).toContain('"symptom": null');
     expect(prompt).toContain('"introducingChange": null');
   });
