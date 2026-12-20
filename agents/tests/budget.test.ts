@@ -4,8 +4,10 @@ import {
   type BudgetLimits,
   BudgetState,
   emptyBudget,
+  estimatedSpendMicros,
   reserve,
   settle,
+  spendLabel,
   spentMicros,
 } from "../src/runtime/budget.js";
 
@@ -93,6 +95,33 @@ describe("budget ledger", () => {
     expect(settle(settled, "call-1", 25)).toEqual(settled);
     expect(code(() => settle(settled, "call-1", 26))).toBe("settled_mismatch");
     expect(spentMicros(settled)).toBe(25);
+  });
+
+  it("settles a marked estimate that counts against limits but is never reported as spend", () => {
+    const estimated = settle(reserve(emptyBudget(), limits, call("call-1")), "call-1", 30, {
+      estimated: true,
+    });
+    expect(estimated.calls[0]).toMatchObject({ actualMicros: 30, estimated: true });
+    expect(spentMicros(estimated)).toBeNull();
+    expect(estimatedSpendMicros(estimated)).toBe(30);
+    expect(spendLabel(estimated)).toBe("30 (estimated)");
+    // Settled, so the next call may reserve; the estimate still counts toward the case limit.
+    let state = reserve(estimated, limits, call("call-2", { maxMicros: 370 }));
+    expect(code(() => reserve(estimated, limits, call("call-3", { maxMicros: 371 })))).toBe(
+      "case_limit",
+    );
+    state = settle(state, "call-2", 10);
+    expect(spendLabel(state)).toBe("40 (estimated)");
+    expect(BudgetState.parse(JSON.parse(JSON.stringify(state)))).toEqual(state);
+    // Idempotent only for the same amount and the same kind of settlement.
+    expect(settle(estimated, "call-1", 30, { estimated: true })).toEqual(estimated);
+    expect(code(() => settle(estimated, "call-1", 30))).toBe("settled_mismatch");
+    const proven = settle(reserve(emptyBudget(), limits, call("call-1")), "call-1", 30);
+    expect(code(() => settle(proven, "call-1", 30, { estimated: true }))).toBe("settled_mismatch");
+    expect(spendLabel(proven)).toBe("30");
+    expect(spendLabel(reserve(emptyBudget(), limits, call("call-1")))).toBe("unknown");
+    const outstanding = { calls: [{ ...estimated.calls[0], actualMicros: null }] };
+    expect(code(() => spentMicros(outstanding as never))).toBe("invalid_state");
   });
 
   it("rejects settling an unknown call", () => {

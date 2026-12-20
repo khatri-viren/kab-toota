@@ -6,9 +6,11 @@
  * tools denied) inside a caller-supplied, trusted, isolated and EMPTY directory. It never retries;
  * `generateRepair` owns the single plan-allowed retry and decides it from the settled cost.
  *
- * Cost: `actualMicros` is non-null only when the injected `accounting` function turns the client's
- * usage block into an exact integer. Missing usage, failures, malformed or throwing accounting all
- * yield `null` (reservation stays outstanding). Zero is never inferred.
+ * Cost: `actualMicros` is the exact integer the injected `accounting` function proves from the
+ * client's usage block. When it proves nothing (missing usage, failures, malformed or throwing
+ * accounting) the result is `null` and the reservation stays outstanding, unless the caller opted in
+ * to `estimateMicros`: then every call that reached the client settles at that fixed estimate,
+ * marked `estimated: true`. Zero is never inferred.
  */
 import { createHash } from "node:crypto";
 import { readdir, realpath, stat } from "node:fs/promises";
@@ -61,6 +63,13 @@ export interface TirionDriverOptions {
   /** Literal attestation that `workspace` is trusted, isolated and holds no target data. */
   readonly trustedIsolation: true;
   readonly accounting: UsageAccounting;
+  /**
+   * Explicit opt-in for subscription routes, whose charge cannot be proven: the fixed per-call
+   * estimate, in micro-dollars, recorded (and marked as an estimate) when `accounting` proves no
+   * charge. A positive integer no larger than `maxMicros`. Without it, such a call stays unresolved
+   * and blocks every later paid call.
+   */
+  readonly estimateMicros?: number;
   /** Integer 1..900; default 60. */
   readonly timeoutSeconds?: number;
   /** Optional stable ID (letters, digits, `.`, `_`, `:`, `-`); never `sample-*` or the fixture ID. */
@@ -182,6 +191,15 @@ export function createTirionRepairDriver(options: TirionDriverOptions): RepairDr
   const id = options.id ?? `tirion-${profile}-${model}-v1`;
   checkId(id);
   const limits = checkBudget(options.limits, options.maxMicros);
+  const { estimateMicros } = options;
+  if (
+    estimateMicros !== undefined &&
+    (!Number.isSafeInteger(estimateMicros) ||
+      estimateMicros <= 0 ||
+      estimateMicros > options.maxMicros)
+  ) {
+    reject("estimateMicros must be a positive integer no larger than maxMicros");
+  }
   const client: TirionClient = options.client ?? runTirion;
   const clientOptions = options.clientOptions;
   const context: UsageContext = { profile, model };
@@ -216,7 +234,7 @@ export function createTirionRepairDriver(options: TirionDriverOptions): RepairDr
           result = failure("spawn_error", "tirion client failed");
         }
         // Only a successful result carries a usage block; failures stay unknown.
-        const actualMicros =
+        const proven =
           result.ok && result.usage !== undefined
             ? await account(accounting, result.usage, context)
             : null;
@@ -227,7 +245,11 @@ export function createTirionRepairDriver(options: TirionDriverOptions): RepairDr
             result = failure("invalid_output", "workspace changed during the call");
           }
         }
-        return { result, actualMicros };
+        // The client ran, so the call may have used quota: record the opted-in estimate.
+        if (proven === null && estimateMicros !== undefined) {
+          return { result, actualMicros: estimateMicros, estimated: true };
+        }
+        return { result, actualMicros: proven };
       } finally {
         busy = false;
       }

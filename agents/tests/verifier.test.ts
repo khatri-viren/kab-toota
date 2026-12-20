@@ -1,7 +1,7 @@
 import { createHash } from "node:crypto";
 import { describe, expect, it, vi } from "vitest";
-import { type PatchProposal, VerificationResult } from "../../contracts/index.js";
 import { synthetic } from "../../contracts/fixtures/synthetic.js";
+import { type PatchProposal, VerificationResult } from "../../contracts/index.js";
 import { parseRepair, type RepairInput } from "../src/fixer/index.js";
 import {
   FEEDBACK,
@@ -12,8 +12,8 @@ import {
   type StepName,
   type StepOutcome,
   type StepRequest,
-  type VerifyInput,
   VerifierError,
+  type VerifyInput,
   verifyPatch,
 } from "../src/verifier/index.js";
 
@@ -34,7 +34,11 @@ function repair(attempt: 1 | 2 = 1) {
     source: { path: approved.source, content: sourceText },
     test: { path: approved.test, content: testText },
   };
-  return parseRepair(repairInput, JSON.stringify({ source: fixedSource, test: fixedTest }));
+  const edits = {
+    source: [{ find: sourceText, replace: fixedSource }],
+    test: [{ find: testText, replace: fixedTest }],
+  };
+  return parseRepair(repairInput, JSON.stringify(edits));
 }
 
 function input(over: Partial<VerifyInput> = {}): VerifyInput {

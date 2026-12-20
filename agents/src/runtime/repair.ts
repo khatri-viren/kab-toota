@@ -8,11 +8,12 @@ export interface RepairDriver {
   id: string;
   limits: BudgetLimits;
   maxMicros: number;
-  // Only a trusted adapter may supply a known charge. Never read it from model text.
+  // Only a trusted adapter may supply a known charge or an estimate. Never read either from model
+  // text. `estimated: true` marks `actualMicros` as the adapter's fixed estimate, not a charge.
   invoke(
     prompt: string,
     signal: AbortSignal,
-  ): Promise<{ result: TirionResult; actualMicros: number | null }>;
+  ): Promise<{ result: TirionResult; actualMicros: number | null; estimated?: boolean }>;
 }
 
 export interface RepairContext {
@@ -68,8 +69,10 @@ export async function generateRepair(
     context.checkpoint();
     const timeout = AbortSignal.timeout(Math.min(remaining, 900_000));
     const signal = context.signal ? AbortSignal.any([timeout, context.signal]) : timeout;
-    const { result, actualMicros } = await driver.invoke(prompt, signal);
-    if (actualMicros !== null) state.budget = settle(state.budget, callId, actualMicros);
+    const { result, actualMicros, estimated } = await driver.invoke(prompt, signal);
+    if (actualMicros !== null) {
+      state.budget = settle(state.budget, callId, actualMicros, { estimated: estimated === true });
+    }
     if (signal.aborted || Date.now() >= deadlineMs) return failed("cancelled_or_expired");
     if (!result.ok) {
       if (result.kind === "transient" && retry === 0 && actualMicros !== null) continue;
