@@ -24,24 +24,24 @@ node dist/agents/src/investigator/main.js prefetch <caseId> --run <runId>
 
 Interval size is the number of first-parent commits in `good..bad`. An admissible case needs at least 4 commits in that interval.
 
-| Case | Symptom | Repository | License | Interval |
-|---|---|---|---|---|
-| `js-yaml-load-leading-blank-lines` | `load()` drops blank lines at the start of a literal block scalar | nodeca/js-yaml | MIT | 25 |
-| `mustache-indented-partial-lambda` | A function section in an indented partial receives the wrong text | janl/mustache.js | MIT | 19 |
-| `underscore-shuffle-string` | `_.shuffle()` returns a string unchanged | jashkenas/underscore | MIT | 203 |
-| `underscore-empty-count-reserve` | `_.first([], n)` and `_.last([], n)` return `undefined` with an explicit count | jashkenas/underscore | MIT | 203 (**reserve only; shares the shuffle bracket**) |
-| `threejs-extrude-missing-caps` | Extruded rounded shapes have no top and bottom cap triangles | mrdoob/three.js | MIT | 151 |
-| `luxon-duration-minus` | Subtracting an elapsed duration from a warranty returns the wrong remainder | moment/luxon | MIT | 17 |
+| Case                               | Symptom                                                                        | Repository           | License | Interval                                           |
+| ---------------------------------- | ------------------------------------------------------------------------------ | -------------------- | ------- | -------------------------------------------------- |
+| `js-yaml-load-leading-blank-lines` | `load()` drops blank lines at the start of a literal block scalar              | nodeca/js-yaml       | MIT     | 25                                                 |
+| `mustache-indented-partial-lambda` | A function section in an indented partial receives the wrong text              | janl/mustache.js     | MIT     | 19                                                 |
+| `underscore-shuffle-string`        | `_.shuffle()` returns a string unchanged                                       | jashkenas/underscore | MIT     | 203                                                |
+| `underscore-empty-count-reserve`   | `_.first([], n)` and `_.last([], n)` return `undefined` with an explicit count | jashkenas/underscore | MIT     | 203 (**reserve only; shares the shuffle bracket**) |
+| `threejs-extrude-missing-caps`     | Extruded rounded shapes have no top and bottom cap triangles                   | mrdoob/three.js      | MIT     | 151                                                |
+| `luxon-duration-minus`             | Subtracting an elapsed duration from a warranty returns the wrong remainder    | moment/luxon         | MIT     | 17                                                 |
 
 Measured on Dec 19–20, 2026 with Docker Desktop on an 8 GB Mac. Times cover investigation only, not repair, suites or analysis. Use them with `projectTiming` in `agents/src/evaluation/timing.ts` to size a queue.
 
-| Case | Sandboxed repro runs | Investigation time |
-|---|---|---|
-| `js-yaml-load-leading-blank-lines` | 13 | 19.1 s |
-| `mustache-indented-partial-lambda` | 12 | 15.5 s |
-| `underscore-shuffle-string` | 16 | 19.4 s |
-| `threejs-extrude-missing-caps` | 17 | 411.7 s |
-| `luxon-duration-minus` | not recorded | 140.1 s |
+| Case                               | Sandboxed repro runs | Investigation time |
+| ---------------------------------- | -------------------- | ------------------ |
+| `js-yaml-load-leading-blank-lines` | 13                   | 19.1 s             |
+| `mustache-indented-partial-lambda` | 12                   | 15.5 s             |
+| `underscore-shuffle-string`        | 16                   | 19.4 s             |
+| `threejs-extrude-missing-caps`     | 17                   | 411.7 s            |
+| `luxon-duration-minus`             | not recorded         | 140.1 s            |
 
 Why each is admissible:
 
@@ -54,6 +54,33 @@ Why each is admissible:
 - **`luxon-duration-minus`:** the documented regression is exercised by Luxon's Duration and DateTime-diff suites, with `TZ=America/New_York` set explicitly for the legacy tests. The suite is scoped to those files because the full upstream suite has unrelated locale/ICU failures on Node 24.
 
 The `suite` commands call each project's test runner directly and leave out lint. Underscore's also preloads `node-global.cjs`, which restores a global that current Node no longer has. Suites pass at `bad`; older commits can have unrelated failures on Node 24, so do not use the suite to judge them.
+
+## Offline qualification batch
+
+The standalone qualification entry point is intentionally offline: it never clones, starts Docker,
+executes a target, or reads upstream issue pages. Its private registry/evidence must stay under the
+ignored `agents/state/qualification/` directory (never in `cases/`, `runs/`, `reports/`, or Git).
+From the repository root, after `npm run build`:
+
+```sh
+node dist/agents/src/evaluation/qualify-main.js init --from-cases
+node dist/agents/src/evaluation/qualify-main.js screen --mirrors <trusted-shared-mirrors-dir>
+node dist/agents/src/evaluation/qualify-main.js plan <caseId>...
+```
+
+`screen` checks full-mirror status, commit presence, ancestry, first-parent interval size, manifest,
+locked case files, approved runtime and accidental disclosure of private references. It only produces
+`screened` status, never `eligible`: a candidate becomes eligible only when private evidence records
+two clean good passes, two expected bad failures, two independent label-boundary runs on both sides,
+a passing suite at bad, dependency readiness and a matching identified investigation. Timeout or
+other failures are recorded, not silently treated as flaky or successful. `plan` prints the existing
+`prefetch` and `run` commands for human-serialized Docker work; it does not run them. Never use
+`screen` output as submission evidence.
+
+The registry supports tentative leads through `import <leads.json>`; omit endpoint refs until they
+are independently established. `--from-cases` imports only existing manifests and preserves existing
+private registry entries. Evidence files are named by candidate ID under
+`agents/state/qualification/evidence/`; don't copy them into Git or agent-visible paths.
 
 ## Admission checklist
 
