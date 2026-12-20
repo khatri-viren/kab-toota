@@ -312,15 +312,17 @@ describe("trusted input validation", () => {
       source: { path: source, content: sourceText },
       test: { path: test, content: testText },
     });
-  it("accepts simple js/ts paths", () => {
-    expect(() =>
-      repairPrompt(files("src/lib/add-two.ts", "tests/lib/add_two.test.ts")),
-    ).not.toThrow();
+  it("accepts reviewed js/ts paths regardless of layout", () => {
+    for (const [source, test] of [
+      ["src/lib/add-two.ts", "tests/lib/add_two.test.ts"],
+      ["add.js", "test/add-test.js"],
+      ["lib/js-yaml/loader.js", "test/loader.js"],
+    ]) {
+      expect(() => repairPrompt(files(source, test))).not.toThrow();
+    }
   });
-  it("rejects wrong directories, traversal, symlink-ish and odd paths", () => {
+  it("rejects traversal, hidden and odd paths", () => {
     const sources = [
-      "tests/add.js",
-      "add.js",
       "src/add.json",
       "src/add.mjs",
       "src/../add.js",
@@ -338,10 +340,10 @@ describe("trusted input validation", () => {
     ];
     for (const path of sources) rejects(() => repairPrompt(files(path, "tests/add.test.js")));
     for (const path of [
-      "src/add.test.js",
       "tests/../src/a.js",
-      "test/add.test.js",
+      ".git/config.js",
       "tests/.git.js",
+      "test/Node_Modules/add.test.js",
     ]) {
       rejects(() => repairPrompt(files("src/add.js", path)));
     }

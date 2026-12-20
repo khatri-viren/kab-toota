@@ -243,11 +243,11 @@ describe("identity and artifact rechecks", () => {
     ],
     ["a wrong-attempt ref", () => ({ proposal: { ...proposed, attempt: 2 } })],
     [
-      "a source path in tests",
+      "a valid source path that differs from the implementation diff",
       () => ({ approved: { source: "tests/add.js", test: approved.test } }),
     ],
     [
-      "a test path in src",
+      "a valid test path that differs from the test diff",
       () => ({ approved: { source: approved.source, test: "src/add.test.js" } }),
     ],
     ["a traversal path", () => ({ approved: { source: "src/../add.js", test: approved.test } })],

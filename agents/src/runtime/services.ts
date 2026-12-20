@@ -19,7 +19,7 @@ import {
   type StepExecute,
   type StepExecutorOptions,
 } from "../execution/verification.js";
-import { approvedRepairPath } from "../fixer/paths.js";
+import { validRepairPaths } from "../fixer/paths.js";
 import { git, gitExecutable } from "../git/command.js";
 import {
   createTargetSubmission,
@@ -277,13 +277,9 @@ function prepare(
 ): Prepared {
   const parsed = RegressionCase.safeParse(item);
   if (!parsed.success) throw new LiveServicesError("invalid_input");
-  const { caseId, bad } = parsed.data;
+  const { bad } = parsed.data;
   const approved = settings.approved(parsed.data);
-  if (
-    !approved ||
-    !approvedRepairPath(approved.source, "src", caseId) ||
-    !approvedRepairPath(approved.test, "tests", caseId)
-  ) {
+  if (!validRepairPaths(approved)) {
     throw new LiveServicesError("invalid_path");
   }
   if (!Array.isArray(diffs) || diffs.length > 2) throw new LiveServicesError("invalid_diff");
@@ -377,10 +373,7 @@ function checkCase(caseId: string, value: LiveCase): LiveCase {
   const project = target.shape.project;
   if (
     !id.safeParse(caseId).success ||
-    typeof value !== "object" ||
-    value === null ||
-    !approvedRepairPath(value.source, "src", caseId) ||
-    !approvedRepairPath(value.test, "tests", caseId) ||
+    !validRepairPaths(value) ||
     !project.safeParse(value.project).success
   ) {
     throw new Error(`Missing or unapproved live configuration for case ${caseId}`);

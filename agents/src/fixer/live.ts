@@ -15,7 +15,7 @@ import { RegressionCase } from "../../../contracts/index.js";
 import { git } from "../git/command.js";
 import { HistoryError, openHistory } from "../git/index.js";
 import type { RepairInput } from "./index.js";
-import { approvedRepairPath } from "./paths.js";
+import { validRepairPaths } from "./paths.js";
 
 export type LiveFixerErrorCode =
   | "invalid_input"
@@ -164,7 +164,7 @@ export async function loadRepairFiles(
     throw new LiveFixerError("invalid_input");
   }
   if (repository.includes("\0")) throw new LiveFixerError("invalid_input");
-  const { caseId, good, bad } = parsed.data;
+  const { good, bad } = parsed.data;
   const request = paths as { source?: unknown; test?: unknown } | null;
   if (
     !request ||
@@ -175,10 +175,8 @@ export async function loadRepairFiles(
   ) {
     throw new LiveFixerError("invalid_input");
   }
+  if (!validRepairPaths(request)) throw new LiveFixerError("invalid_path");
   const { source, test } = request;
-  if (!approvedRepairPath(source, "src", caseId) || !approvedRepairPath(test, "tests", caseId)) {
-    throw new LiveFixerError("invalid_path");
-  }
 
   await requireBareMirror(repository, signal);
   const scratch = await mkdtemp(join(tmpdir(), "kab-repair-"));

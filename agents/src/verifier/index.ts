@@ -11,13 +11,13 @@
  */
 import { createHash } from "node:crypto";
 import { z } from "zod";
-import { approvedRepairPath } from "../fixer/paths.js";
 import {
-  id,
   InvestigationResult,
+  id,
   PatchProposal,
   type VerificationResult,
 } from "../../../contracts/index.js";
+import { validRepairPaths } from "../fixer/paths.js";
 
 export type Check = "pass" | "fail" | "not_run";
 export type ProposedPatch = Extract<PatchProposal, { status: "proposed" }>;
@@ -236,13 +236,7 @@ function prepare(input: VerifyInput, proposal: ProposedPatch): Prepared | undefi
   const { project, approved, artifacts } = input;
   if (typeof project !== "string" || project.trim() !== project) return undefined;
   if (project.length === 0 || project.length > 512) return undefined;
-  if (
-    !approved ||
-    !approvedRepairPath(approved.source, "src", data.caseId) ||
-    !approvedRepairPath(approved.test, "tests", data.caseId)
-  ) {
-    return undefined;
-  }
+  if (!validRepairPaths(approved)) return undefined;
   if (!artifacts || typeof artifacts !== "object") return undefined;
   if (!Number.isFinite(input.deadlineMs)) return undefined;
   if (input.expectedCandidate != null && !SHA.test(input.expectedCandidate)) return undefined;

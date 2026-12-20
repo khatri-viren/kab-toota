@@ -13,7 +13,7 @@ import { caseFilesDir, loadCase } from "../evaluation/cases.js";
 import { createDockerExecutor } from "../execution/executor.js";
 import type { RepairInput } from "../fixer/index.js";
 import { LiveFixerError, loadCulpritDiff, loadRepairFiles, readSymptom } from "../fixer/live.js";
-import { approvedRepairPath } from "../fixer/paths.js";
+import { validRepairPaths } from "../fixer/paths.js";
 import { git } from "../git/command.js";
 import { createEngine, type EngineOptions } from "../investigator/engine.js";
 import { InvestigationStopped } from "../investigator/ledger.js";
@@ -302,11 +302,7 @@ export async function runLiveVerified(
   for (const caseId of queued) {
     if (withoutRepair.has(caseId)) continue;
     const approved = options.repairPaths[caseId];
-    if (
-      !approved ||
-      !approvedRepairPath(approved.source, "src", caseId) ||
-      !approvedRepairPath(approved.test, "tests", caseId)
-    ) {
+    if (!Object.hasOwn(options.repairPaths, caseId) || !validRepairPaths(approved)) {
       throw new Error(`Missing or unapproved repair paths for case ${caseId}`);
     }
     paths.set(caseId, { source: approved.source, test: approved.test });

@@ -201,24 +201,12 @@ describe("loadRepairFiles", () => {
     expect(prompt).toContain("src/lib.js");
   });
 
-  it("uses the mustache paths only for the mustache case", async () => {
+  it("loads the exact caller-approved pair without special-casing the case ID", async () => {
     const paths = { source: "mustache.js", test: "test/render-test.js" };
     const files = await loadRepairFiles(mustacheManifest(), mirror, paths, signal());
     expect(files.source).toEqual({ path: "mustache.js", content: MUSTACHE });
     expect(files.test).toEqual({ path: "test/render-test.js", content: MUSTACHE_TEST });
-    await expectCode(loadRepairFiles(manifest(), mirror, paths, signal()), "invalid_path");
-    // The mustache case accepts only those two files: generic paths are refused, alone or mixed.
-    const generics = [
-      OK,
-      { source: "mustache.js", test: "tests/lib.test.js" },
-      { source: "src/lib.js", test: "test/render-test.js" },
-    ];
-    for (const refused of generics) {
-      await expectCode(
-        loadRepairFiles(mustacheManifest(), mirror, refused, signal()),
-        "invalid_path",
-      );
-    }
+    expect(await loadRepairFiles(manifest(), mirror, paths, signal())).toEqual(files);
   });
 
   it("serves the pinned commit even when the mirror has replace refs for the blob", async () => {
@@ -277,7 +265,8 @@ describe("loadRepairFiles", () => {
       "src/.hidden.js",
       "src/node_modules/x.js",
       "src/a/b/c/d.js",
-      "SRC/lib.js",
+      ".git/lib.js",
+      "src/NODE_MODULES/lib.js",
       "src/lib.js\n",
       "src/li\0b.js",
       "src/lïb.js",
@@ -285,8 +274,7 @@ describe("loadRepairFiles", () => {
       ":(glob)src/*.js",
       "src/*.js",
       "-src/lib.js",
-      "tests/lib.test.js",
-      "mustache.js",
+      "tests/lib.test.js", // Same as the approved test path.
       `src/${"a".repeat(120)}.js`,
       "",
     ];
@@ -301,12 +289,9 @@ describe("loadRepairFiles", () => {
       "tests/../src/lib.js",
       "tests/lib.test.json",
       "tests/node_modules/x.js",
-      "src/lib.js",
-      "test/helper.js",
-      "test/link-test.js",
-      "test/other-test.js",
-      "test/sub/a-test.js",
-      "test/Partial-test.js",
+      "mustache.js", // Same as the approved source path.
+      "test/.hidden/helper.js",
+      "test/-helper.js",
       "test/../mustache.js",
       "test/partial-test.mjs",
       "test/.-test.js",
@@ -317,39 +302,13 @@ describe("loadRepairFiles", () => {
         "invalid_path",
       );
     });
-    it.each([
-      "src/lib.js",
-      "src/deep/a/b.ts",
-      "mustache.ts",
-      "lib/mustache.js",
-      "test/render-test.js",
-    ])("rejects mustache-case source path %j", async (source) => {
-      await expectCode(
-        loadRepairFiles(
-          mustacheManifest(),
-          mirror,
-          { source, test: "test/render-test.js" },
-          signal(),
-        ),
-        "invalid_path",
-      );
-    });
-    it("rejects other mustache-case paths", async () => {
-      const cases = [
-        { source: "lib/mustache.js", test: "test/render-test.js" },
-        { source: "mustache.js", test: "test/helper.js" },
-        { source: "test/render-test.js", test: "test/render-test.js" },
-        { source: "Mustache.js", test: "test/render-test.js" },
-        { source: "mustache.js", test: "test/link-test.js" },
-        { source: "mustache.js", test: "test/sub/x-test.js" },
-        { source: "mustache.js", test: "test/-test.js" },
-      ];
-      for (const paths of cases) {
-        await expectCode(
-          loadRepairFiles(mustacheManifest(), mirror, paths, signal()),
-          "invalid_path",
-        );
-      }
+    it("rejects missing files and symlink tests even when their path syntax is valid", async () => {
+      const load = (source: string, test: string) =>
+        loadRepairFiles(mustacheManifest(), mirror, { source, test }, signal());
+      await expectCode(load("lib/mustache.js", "test/render-test.js"), "missing_file");
+      await expectCode(load("Mustache.js", "test/render-test.js"), "missing_file");
+      await expectCode(load("mustache.js", "test/sub/x-test.js"), "missing_file");
+      await expectCode(load("mustache.js", "test/link-test.js"), "unsafe_file");
     });
     it("rejects non-string paths", async () => {
       for (const source of [1, ["src/lib.js"], { toString: () => "src/lib.js" }, null]) {

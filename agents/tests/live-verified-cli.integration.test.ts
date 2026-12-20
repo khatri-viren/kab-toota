@@ -13,9 +13,9 @@ import { FakeExecutor, manifestFor, type Outcome } from "./support/investigation
 import { createRepository } from "./support/repository.js";
 
 const runId = "live-cli-verified";
-const SOURCE = "src/calc.js";
-const TEST = "tests/calc.test.js";
-const TEST_BODY = 'import { calc } from "../src/calc.js";\ncalc();\n';
+const SOURCE = "lib/calc.js";
+const TEST = "test/calc.test.js";
+const TEST_BODY = 'import { calc } from "../lib/calc.js";\ncalc();\n';
 
 let root: string;
 beforeEach(() => {
@@ -46,7 +46,7 @@ else if (args[0] === "run") {
   process.stdin.on("end", () => {
     if (mode === "build") fs.writeFileSync(join(__dirname, "build.tar"), Buffer.concat(chunks));
     process.stderr.write(nonce + " ready\\n");
-    const red = mode !== "build" && show("tests/calc.test.js").includes("expected 42") && !show("src/calc.js").includes("=> 42");
+    const red = mode !== "build" && show(${JSON.stringify(TEST)}).includes("expected 42") && !show(${JSON.stringify(SOURCE)}).includes("=> 42");
     if (red) process.stdout.write("1 failing\\n");
     process.exitCode = red ? 1 : 0;
   });
@@ -58,7 +58,7 @@ function setup() {
   mkdirSync(casesDir);
   const mirrors = new Map<string, string>();
   const byCommit = new Map<string, Outcome>();
-  for (const caseId of ["approved-case", "plain-case"]) {
+  for (const caseId of ["approved-case", "plain-case", "spare-case"]) {
     const list = Array.from({ length: 6 }, (_, i): Outcome => (i >= 3 ? "fail" : "pass"));
     const files = list.map((_, i) => ({
       [SOURCE]: `export const calc = () => ${i}; // ${caseId}\n`,
@@ -77,16 +77,16 @@ function setup() {
     writeFileSync(join(casesDir, `${caseId}.json`), JSON.stringify(manifest));
     mkdirSync(join(casesDir, caseId));
     writeFileSync(join(casesDir, caseId, "repro.mjs"), "// repro\n");
+    writeFileSync(
+      join(casesDir, caseId, "repair.json"),
+      JSON.stringify({
+        source: SOURCE,
+        test: TEST,
+        testCommand: ["node", "--test", "{test}"],
+        failureSignature: "failing",
+      }),
+    );
   }
-  writeFileSync(
-    join(casesDir, "approved-case", "repair.json"),
-    JSON.stringify({
-      source: SOURCE,
-      test: TEST,
-      testCommand: ["node", "--test", "{test}"],
-      failureSignature: "failing",
-    }),
-  );
 
   const fake = join(root, "fake");
   mkdirSync(join(fake, "containers"), { recursive: true });
@@ -181,6 +181,46 @@ it("repairs only the approved case and ends unverified without a scanner", async
   ).rejects.toThrow(/fingerprint/);
   expect(calls).toHaveLength(1);
 }, 120_000);
+
+it("uses the estimate for multiple calls, respects the budget, and binds it on resume", async () => {
+  const { calls, dependencies, workspaces } = setup();
+  const caseIds = ["approved-case", "plain-case", "spare-case"];
+  const opts = {
+    ...options({ budgetMicros: 500, estimateMicros: 250, approveSource: caseIds }),
+    caseIds,
+  };
+  const report = await runVerifiedLive(opts, dependencies);
+  expect(report?.costMicros).toBeNull();
+  expect(report?.cases).toMatchObject([
+    { caseId: "approved-case", decision: "unverified" },
+    { caseId: "plain-case", decision: "unverified" },
+    { caseId: "spare-case", decision: "not_attempted", risks: ["budget_run_limit"] },
+  ]);
+  expect(calls).toHaveLength(2);
+  expect(readdirSync(workspaces)).toEqual([]);
+  await expect(
+    runVerifiedLive(
+      { ...opts, resume: true, repair: { ...opts.repair, estimateMicros: 249 } },
+      dependencies,
+    ),
+  ).rejects.toThrow(/fingerprint/);
+  expect(calls).toHaveLength(2);
+}, 120_000);
+
+it("rejects a disallowed path from repair.json before starting work", async () => {
+  const { calls, dependencies } = setup();
+  writeFileSync(
+    join(dependencies.casesDir, "approved-case", "repair.json"),
+    JSON.stringify({
+      source: "lib/node_modules/calc.js",
+      test: TEST,
+      testCommand: ["node", "--test", "{test}"],
+      failureSignature: "failing",
+    }),
+  );
+  await expect(runVerifiedLive(options(), dependencies)).rejects.toThrow(/not approved/);
+  expect(calls).toHaveLength(0);
+});
 
 it("refuses an approved case that is not queued and sonar settings without a token", async () => {
   const { calls, dependencies } = setup();

@@ -116,6 +116,17 @@ it("runs without a scanner, never reads a token, and repeats every flag in the r
   );
 });
 
+it("passes the opt-in estimate and includes it in the resume command", async () => {
+  runVerifiedLive.mockResolvedValue(undefined);
+  await cli("live", "live-run", "case-one", ...REPAIR, "--estimate", "250000");
+  expect(runVerifiedLive.mock.calls[0][0].repair.estimateMicros).toBe(250_000);
+  expect(console.log).toHaveBeenCalledWith(
+    expect.stringContaining(
+      "--budget 2000000 --estimate 250000 --approve-source case-one --resume",
+    ),
+  );
+});
+
 it("refuses sonar flags without a token before running anything", async () => {
   loadSonarToken.mockReturnValue(undefined);
   await cli("live", "live-run", "case-one", ...REPAIR, ...SONAR);
@@ -141,6 +152,14 @@ it.each([
   ["model outside the allowlist", [...without("--model"), "--model", "gpt-6-luna"]],
   ["zero budget", [...without("--budget"), "--budget", "0"]],
   ["one-micro budget", [...without("--budget"), "--budget", "1"]],
+  ["estimate without repair", ["--estimate", "250000"]],
+  ["missing estimate value", [...REPAIR, "--estimate"]],
+  ["zero estimate", [...REPAIR, "--estimate", "0"]],
+  ["fractional estimate", [...REPAIR, "--estimate", "1.5"]],
+  ["negative estimate", [...REPAIR, "--estimate", "-1"]],
+  ["exponential estimate", [...REPAIR, "--estimate", "1e5"]],
+  ["estimate above budget", [...REPAIR, "--estimate", "2000001"]],
+  ["duplicate estimate", [...REPAIR, "--estimate", "1", "--estimate", "1"]],
   ["unqueued approval", [...REPAIR, "--approve-source", "case-nine"]],
   ["duplicate approval", [...REPAIR, "--approve-source", "case-one"]],
   ["duplicate model", [...REPAIR, "--model", "claude-opus-5"]],

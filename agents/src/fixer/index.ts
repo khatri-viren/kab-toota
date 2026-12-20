@@ -12,7 +12,7 @@
 import { createHash } from "node:crypto";
 import { InvestigationResult, PatchProposal } from "../../../contracts/index.js";
 import { MAX_PROMPT_BYTES } from "../integrations/tirion/index.js";
-import { approvedRepairPath } from "./paths.js";
+import { validRepairPath } from "./paths.js";
 
 export interface RepairInput {
   investigation: InvestigationResult;
@@ -95,7 +95,7 @@ function checkContent(value: unknown, bad: (reason: string) => never, label: str
 /** Exact UTF-16 code-unit order, independent of locale. */
 const byCodeUnit = (a: string, b: string) => (a < b ? -1 : Number(a > b));
 
-function checkFile(file: unknown, dir: "src" | "tests", label: string, caseId: string) {
+function checkFile(file: unknown, label: string) {
   const entry = file as { path?: unknown; content?: unknown } | null;
   if (
     !entry ||
@@ -105,7 +105,7 @@ function checkFile(file: unknown, dir: "src" | "tests", label: string, caseId: s
     fail(`${label} shape`);
   }
   const path = entry.path;
-  if (!approvedRepairPath(path, dir, caseId)) fail(`${label} path`);
+  if (!validRepairPath(path)) fail(`${label} path`);
   return { path, content: checkContent(entry.content, fail, `${label} content`) };
 }
 
@@ -188,8 +188,8 @@ function check(input: RepairInput): Checked {
     }
   }
   const investigation = checkBoundary(input.investigation);
-  const source = checkFile(input.source, "src", "source", investigation.caseId);
-  const test = checkFile(input.test, "tests", "test", investigation.caseId);
+  const source = checkFile(input.source, "source");
+  const test = checkFile(input.test, "test");
   if (source.path === test.path) fail("files are not distinct");
   return {
     investigation,

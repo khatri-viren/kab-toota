@@ -370,7 +370,13 @@ describe("opt-in guards", () => {
     await expect(run({}, fixtureDriver)).rejects.toThrow(/trusted driver/);
     await expect(run({}, { ...driverFor(), id: "sample-chatgpt" })).rejects.toThrow(/trusted/);
     await expect(run({ repairPaths: {} })).rejects.toThrow(/approved repair paths/);
-    for (const bad of ["../escape.js", "src/node_modules/x.js", "lib/calc.js", "src/calc.sh"]) {
+    for (const bad of [
+      "../escape.js",
+      "src/node_modules/x.js",
+      "lib/.hidden/calc.js",
+      "src/calc.sh",
+      TEST,
+    ]) {
       await expect(run({ repairPaths: { clear: { source: bad, test: TEST } } })).rejects.toThrow(
         /approved repair paths/,
       );

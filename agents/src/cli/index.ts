@@ -40,11 +40,12 @@ const targetMinutes = z
   .regex(/^[1-9]\d{0,4}$/)
   .transform(Number)
   .pipe(z.int().min(1).max(10_080));
-const budgetMicros = z
+const positiveMicros = z
   .string()
   .regex(/^[1-9]\d{0,14}$/)
   .transform(Number)
-  .pipe(z.int().min(2).max(Number.MAX_SAFE_INTEGER));
+  .pipe(z.int().positive());
+const budgetMicros = positiveMicros.refine((value) => value >= 2);
 const profiles = z.enum(["claude-plan", "chatgpt"]);
 const sonarProject = z
   .string()
@@ -56,6 +57,7 @@ interface RepairFlags {
   profile: SampleProfile;
   model: string;
   budgetMicros: number;
+  estimateMicros?: number;
   approveSource: string[];
   sonar?: { project: string; organization: string };
 }
@@ -76,6 +78,7 @@ function parseLiveArgs(argv: string[]) {
   let profile: SampleProfile | undefined;
   let model: string | undefined;
   let budget: number | undefined;
+  let estimate: number | undefined;
   let project: string | undefined;
   let organization: string | undefined;
   const approveSource: string[] = [];
@@ -128,6 +131,10 @@ function parseLiveArgs(argv: string[]) {
       const parsed = budgetMicros.safeParse(argv[index++]);
       if (!parsed.success) return null;
       budget = parsed.data;
+    } else if (flag === "--estimate" && estimate === undefined) {
+      const parsed = positiveMicros.safeParse(argv[index++]);
+      if (!parsed.success) return null;
+      estimate = parsed.data;
     } else if (flag === "--approve-source") {
       const caseId = id.safeParse(argv[index++]);
       if (!caseId.success || approveSource.includes(caseId.data)) return null;
@@ -148,12 +155,15 @@ function parseLiveArgs(argv: string[]) {
   if (new Set(allIds).size !== allIds.length || (reserveIds.length > 0 && targetMs === 0))
     return null;
   const base = { runId: runId.data, caseIds, reserveIds, targetMs, resume, stopAfter };
-  const repairOnly = [profile, model, budget, project, organization].some((v) => v !== undefined);
+  const repairOnly = [profile, model, budget, estimate, project, organization].some(
+    (v) => v !== undefined,
+  );
   if (!repair) return repairOnly || approveSource.length > 0 ? null : base;
   if (
     profile === undefined ||
     model === undefined ||
     budget === undefined ||
+    (estimate !== undefined && estimate > budget) ||
     !isLiveModel(profile, model) ||
     approveSource.length === 0 ||
     approveSource.some((caseId) => !allIds.includes(caseId)) ||
@@ -161,6 +171,7 @@ function parseLiveArgs(argv: string[]) {
   )
     return null;
   const flags: RepairFlags = { profile, model, budgetMicros: budget, approveSource };
+  if (estimate !== undefined) flags.estimateMicros = estimate;
   if (project !== undefined && organization !== undefined) flags.sonar = { project, organization };
   return { ...base, repair: flags };
 }
@@ -173,6 +184,7 @@ function resumeCommand(options: NonNullable<ReturnType<typeof parseLiveArgs>>): 
   if (repair) {
     args.push("--repair", "--profile", repair.profile, "--model", repair.model);
     args.push("--budget", String(repair.budgetMicros));
+    if (repair.estimateMicros !== undefined) args.push("--estimate", String(repair.estimateMicros));
     for (const caseId of repair.approveSource) args.push("--approve-source", caseId);
     if (repair.sonar) {
       args.push("--sonar-project", repair.sonar.project);
@@ -189,7 +201,7 @@ function usage(): void {
       "       npm start -- resume <id> [--queue]\n" +
       "       npm start -- preflight <id> (--chatgpt|--claude-plan) <reservationMicros> (live; uses account quota)\n" +
       "       npm start -- live <runId> <caseId> [caseId ...] [--resume] [--stop-after investigator|bisector|scribe] [--reserve <caseId> ...] [--target-minutes <n>]\n" +
-      "           [--repair --profile claude-plan|chatgpt --model <model> --budget <micros> --approve-source <caseId> ...\n" +
+      "           [--repair --profile claude-plan|chatgpt --model <model> --budget <micros> [--estimate <micros>] --approve-source <caseId> ...\n" +
       "            [--sonar-project <key> --sonar-organization <org>]] (live; model calls, optional target upload)\n" +
       "       npm start -- audit <runId>",
   );

@@ -11,7 +11,7 @@ import { join, resolve } from "node:path";
 import { id, type RegressionCase } from "../../../contracts/index.js";
 import { caseFilesDir, loadCase } from "../evaluation/cases.js";
 import { RepairConfig } from "../execution/steps.js";
-import { approvedRepairPath } from "../fixer/paths.js";
+import { validRepairPaths } from "../fixer/paths.js";
 import { createSonarScanner, PRODUCT_PROJECT } from "../integrations/sonar/scan.js";
 import {
   createTirionRepairDriver,
@@ -39,6 +39,7 @@ export interface RepairSettings {
   profile: SampleProfile;
   model: string;
   budgetMicros: number;
+  estimateMicros?: number;
   approveSource: string[];
   sonar?: { project: string; organization: string };
 }
@@ -78,17 +79,16 @@ function filesOf(casesDir: string, caseId: string): string {
 export function loadRepairCase(casesDir: string, caseId: string) {
   const file = join(filesOf(casesDir, caseId), "repair.json");
   const config = RepairConfig.parse(JSON.parse(readFileSync(file, "utf8")));
-  if (
-    !config.failureSignature ||
-    !approvedRepairPath(config.source, "src", caseId) ||
-    !approvedRepairPath(config.test, "tests", caseId)
-  ) {
+  if (!config.failureSignature || !validRepairPaths(config)) {
     throw new Error(`Repair configuration for case ${caseId} is not approved`);
   }
   return { ...config, failureSignature: config.failureSignature };
 }
 
-export function budgetLimits(budgetMicros: number): { limits: BudgetLimits; maxMicros: number } {
+export function budgetLimits(
+  budgetMicros: number,
+  estimateMicros?: number,
+): { limits: BudgetLimits; maxMicros: number } {
   return {
     limits: {
       runMicros: budgetMicros,
@@ -96,13 +96,13 @@ export function budgetLimits(budgetMicros: number): { limits: BudgetLimits; maxM
       providerMicros: { tirion: budgetMicros, omega: 0 },
       backupMicros: 0,
     },
-    maxMicros: Math.floor(budgetMicros / 2),
+    maxMicros: estimateMicros ?? Math.floor(budgetMicros / 2),
   };
 }
 
 /**
  * Subscription use: a fresh, empty temporary workspace per call, read-only ask mode as the driver
- * runs it, and no verified cost (`actualMicros` stays null, so the reservation stays outstanding).
+ * runs it, and no verified cost. Without an explicit estimate the reservation stays outstanding.
  */
 export function freshWorkspaceDriver(
   options: Omit<TirionDriverOptions, "workspace" | "trustedIsolation" | "accounting">,
@@ -147,7 +147,7 @@ function settingsDigest(
   options: VerifiedRunOptions,
   cases: Readonly<Record<string, LiveCase>>,
 ): string {
-  const { profile, model, budgetMicros, sonar } = options.repair;
+  const { profile, model, budgetMicros, estimateMicros, sonar } = options.repair;
   // Code-unit order, the same as the default sort, so existing digests do not change.
   const sorted = Object.keys(cases)
     .sort((a, b) => (a < b ? -1 : Number(a > b)))
@@ -158,6 +158,7 @@ function settingsDigest(
         profile,
         model,
         budgetMicros,
+        estimateMicros,
         timeoutSeconds: REPAIR_TIMEOUT_SECONDS,
         cases: sorted,
         sonar: sonar ?? null,
@@ -199,13 +200,14 @@ export async function runVerifiedLive(
     repair.approveSource.map((caseId) => [caseId, loadCase(casesDir, caseId)]),
   );
 
-  const { limits, maxMicros } = budgetLimits(repair.budgetMicros);
+  const { limits, maxMicros } = budgetLimits(repair.budgetMicros, repair.estimateMicros);
   const driver = freshWorkspaceDriver(
     {
       profile: repair.profile,
       model: repair.model,
       limits,
       maxMicros,
+      estimateMicros: repair.estimateMicros,
       timeoutSeconds: REPAIR_TIMEOUT_SECONDS,
       ...(dependencies.client ? { client: dependencies.client } : {}),
     },
