@@ -212,11 +212,11 @@ describe("verified live run", () => {
     // The bytes at `bad`, from the mirror, and no later history.
     expect(prompt).toContain("export const calc = () => 7; // clear");
     expect(prompt).not.toContain(LATER);
-    // Do not disclose commit IDs or the introducing change as an answer key.
-    expect(prompt).not.toContain('"introducedBy"');
-    expect(prompt).not.toContain('"passingParent"');
-    expect(prompt).not.toContain('"introducingChange"');
-    expect(prompt).not.toContain("+export const calc = () => 5; // clear");
+    // The culprit's own change, parent to culprit, is the model's view of what broke.
+    expect(prompt).toContain('"introducingChange": "diff --git a/src/calc.js b/src/calc.js');
+    expect(prompt).toContain('"introducedBy": "');
+    expect(prompt).toContain('"passingParent": "');
+    expect(prompt).toContain("+export const calc = () => 5; // clear");
     expect(services.execute).toHaveBeenCalledTimes(5);
     expect(savedReport()).toEqual(report);
   }, 60_000);
