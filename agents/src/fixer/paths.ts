@@ -5,7 +5,7 @@ export function approvedRepairPath(
   caseId: string,
 ): path is string {
   if (caseId === "mustache-indented-partial-lambda") {
-    return path === (dir === "src" ? "mustache.js" : "test/partial-test.js");
+    return path === (dir === "src" ? "mustache.js" : "test/render-test.js");
   }
   if (typeof path !== "string" || path.length > 120 || !path.startsWith(`${dir}/`)) return false;
   const segments = path.split("/");

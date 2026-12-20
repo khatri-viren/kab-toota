@@ -108,9 +108,9 @@ beforeAll(() => {
         "tests/ts.test.ts": "export {};\n",
         "tests/link.test.js": { mode: "120000", data: "lib.test.js" },
         "mustache.js": MUSTACHE,
-        "test/partial-test.js": MUSTACHE_TEST,
+        "test/render-test.js": MUSTACHE_TEST,
         "test/helper.js": "export {};\n",
-        "test/link-test.js": { mode: "120000", data: "partial-test.js" },
+        "test/link-test.js": { mode: "120000", data: "render-test.js" },
       },
     },
     {
@@ -196,16 +196,16 @@ describe("loadRepairFiles", () => {
   });
 
   it("uses the mustache paths only for the mustache case", async () => {
-    const paths = { source: "mustache.js", test: "test/partial-test.js" };
+    const paths = { source: "mustache.js", test: "test/render-test.js" };
     const files = await loadRepairFiles(mustacheManifest(), mirror, paths, signal());
     expect(files.source).toEqual({ path: "mustache.js", content: MUSTACHE });
-    expect(files.test).toEqual({ path: "test/partial-test.js", content: MUSTACHE_TEST });
+    expect(files.test).toEqual({ path: "test/render-test.js", content: MUSTACHE_TEST });
     await expectCode(loadRepairFiles(manifest(), mirror, paths, signal()), "invalid_path");
     // The mustache case accepts only those two files: generic paths are refused, alone or mixed.
     const generics = [
       OK,
       { source: "mustache.js", test: "tests/lib.test.js" },
-      { source: "src/lib.js", test: "test/partial-test.js" },
+      { source: "src/lib.js", test: "test/render-test.js" },
     ];
     for (const refused of generics) {
       await expectCode(
@@ -316,13 +316,13 @@ describe("loadRepairFiles", () => {
       "src/deep/a/b.ts",
       "mustache.ts",
       "lib/mustache.js",
-      "test/partial-test.js",
+      "test/render-test.js",
     ])("rejects mustache-case source path %j", async (source) => {
       await expectCode(
         loadRepairFiles(
           mustacheManifest(),
           mirror,
-          { source, test: "test/partial-test.js" },
+          { source, test: "test/render-test.js" },
           signal(),
         ),
         "invalid_path",
@@ -330,10 +330,10 @@ describe("loadRepairFiles", () => {
     });
     it("rejects other mustache-case paths", async () => {
       const cases = [
-        { source: "lib/mustache.js", test: "test/partial-test.js" },
+        { source: "lib/mustache.js", test: "test/render-test.js" },
         { source: "mustache.js", test: "test/helper.js" },
-        { source: "test/partial-test.js", test: "test/partial-test.js" },
-        { source: "Mustache.js", test: "test/partial-test.js" },
+        { source: "test/render-test.js", test: "test/render-test.js" },
+        { source: "Mustache.js", test: "test/render-test.js" },
         { source: "mustache.js", test: "test/link-test.js" },
         { source: "mustache.js", test: "test/sub/x-test.js" },
         { source: "mustache.js", test: "test/-test.js" },
@@ -482,12 +482,12 @@ describe("loadRepairFiles", () => {
           files: {
             "mustache.js": { mode: "120000", data: "other.js" },
             "other.js": MUSTACHE,
-            "test/partial-test.js": { mode: "120000", data: "other.js" },
+            "test/render-test.js": { mode: "120000", data: "other.js" },
           },
         },
       ]);
       const linkedCase = { ...mustacheManifest(), good: pair.good, bad: pair.bad };
-      const mustache = { source: "mustache.js", test: "test/partial-test.js" };
+      const mustache = { source: "mustache.js", test: "test/render-test.js" };
       await expectCode(loadRepairFiles(linkedCase, linked, mustache, signal()), "unsafe_file");
     });
 
