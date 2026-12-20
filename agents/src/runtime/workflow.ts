@@ -215,7 +215,8 @@ async function runWorkflow(
       attempt = 1,
       progress?: string,
     ) => {
-      const at = new Date(Date.now()).toISOString();
+      const finished = stage === "run" && event === "finished" ? current.report : undefined;
+      const at = finished?.end ?? new Date(Date.now()).toISOString();
       const repair = stage === "fixer" && event === "completed" ? current.patch : undefined;
       const verified =
         stage === "verifier" && event === "completed" ? current.verification : undefined;
@@ -246,7 +247,7 @@ async function runWorkflow(
                   : undefined) ??
                 []),
           ...(stage === "run" && event === "started" ? { executionSha } : {}),
-          ...(event === "finished" ? { elapsedMs: current.report?.elapsedMs } : {}),
+          ...(finished ? { elapsedMs: finished.elapsedMs } : {}),
         }),
       );
       journal.commit(current);

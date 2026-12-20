@@ -49,6 +49,23 @@ it.each(stages)("resumes after %s without duplicating completed work", async (st
   expect(await runDemo({ ...config, resume: true })).toEqual(report);
   expect(spy).toHaveBeenCalledTimes(1);
 });
+it("uses the same timestamp for the finished event and report end", async () => {
+  let now = Date.now();
+  const clock = vi.spyOn(Date, "now").mockImplementation(() => now++);
+  try {
+    const report = await runDemo(config);
+    expect(report).toBeDefined();
+    expect(events().at(-1)).toMatchObject({
+      stage: "run",
+      event: "finished",
+      at: report?.end,
+      elapsedMs: report?.elapsedMs,
+    });
+  } finally {
+    clock.mockRestore();
+  }
+});
+
 it("blocks an unknown resume, duplicate start or changed inputs", async () => {
   await expect(runDemo({ ...config, resume: true })).rejects.toThrow(/No checkpoint/);
   await runDemo(config);
