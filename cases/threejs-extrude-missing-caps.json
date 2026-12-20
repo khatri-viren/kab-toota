@@ -1,0 +1,13 @@
+{
+  "schemaVersion": 1,
+  "caseId": "threejs-extrude-missing-caps",
+  "repository": "https://github.com/mrdoob/three.js.git",
+  "good": "c6620cee323838ead14035b37008f401edbc2ea1",
+  "bad": "f230fe9147bfbf9c689a8d62b72d757395a513c9",
+  "runtime": "node@24.8.0",
+  "build": ["node", "--check", "src/geometries/ExtrudeGeometry.js"],
+  "repro": ["node", "/case/repro.mjs"],
+  "suite": ["npm", "run", "test-unit"],
+  "failureSignature": "REPRO_EXTRUDE_CAPS_MISSING",
+  "timeoutMs": 60000
+}

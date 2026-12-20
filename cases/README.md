@@ -30,14 +30,16 @@ Interval size is the number of first-parent commits in `good..bad`. An admissibl
 | `mustache-indented-partial-lambda` | A function section in an indented partial receives the wrong text | janl/mustache.js | MIT | 19 |
 | `underscore-shuffle-string` | `_.shuffle()` returns a string unchanged | jashkenas/underscore | MIT | 203 |
 | `underscore-empty-count-reserve` | `_.first([], n)` and `_.last([], n)` return `undefined` with an explicit count | jashkenas/underscore | MIT | 203 (**reserve only; shares the shuffle bracket**) |
+| `threejs-extrude-missing-caps` | Extruded rounded shapes have no top and bottom cap triangles | mrdoob/three.js | MIT | 151 |
 
-Measured on Dec 19, 2026 with Docker Desktop on an 8 GB Mac. Times cover investigation only, not repair, suites or analysis. Use them with `projectTiming` in `agents/src/evaluation/timing.ts` to size a queue.
+Measured on Dec 19–20, 2026 with Docker Desktop on an 8 GB Mac. Times cover investigation only, not repair, suites or analysis. Use them with `projectTiming` in `agents/src/evaluation/timing.ts` to size a queue.
 
 | Case | Sandboxed repro runs | Investigation time |
 |---|---|---|
 | `js-yaml-load-leading-blank-lines` | 13 | 19.1 s |
 | `mustache-indented-partial-lambda` | 12 | 15.5 s |
 | `underscore-shuffle-string` | 16 | 19.4 s |
+| `threejs-extrude-missing-caps` | 17 | 411.7 s |
 
 Why each is admissible:
 
@@ -46,6 +48,7 @@ Why each is admissible:
 - **`mustache-indented-partial-lambda`:** indenting a partial's tag must not change which text its function sections receive.
 - **`underscore-shuffle-string`:** the documented result is a shuffled array. The interval is longer than the usual 15-60 commits. The repro shuffles 26 characters five times, so a chance match is negligible.
 - **`underscore-empty-count-reserve` (reserve only):** on an empty array with an explicit count, `_.first()` and `_.last()` should return `[]`. It shares the exact 1.8.3-to-1.9.0 bracket with `underscore-shuffle-string`, so it is a reserve, not a distinct investigation-time contribution.
+- **`threejs-extrude-missing-caps`:** a rounded 2D shape extruded without beveling must include triangles at both end planes; the CPU-only repro inspects geometry indices and triangle coverage. The issue was acknowledged as a bug by the project maintainers.
 
 The `suite` commands call each project's test runner directly and leave out lint. Underscore's also preloads `node-global.cjs`, which restores a global that current Node no longer has. Suites pass at `bad`; older commits can have unrelated failures on Node 24, so do not use the suite to judge them.
 
