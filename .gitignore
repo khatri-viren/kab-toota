@@ -21,6 +21,7 @@ coverage/
 /agents/state/
 /worktrees/
 /runs/*
+!/runs/rehearsals/
 /reports/*
 *.log
 
