@@ -12,7 +12,7 @@ import {
 import { caseFilesDir, loadCase } from "../evaluation/cases.js";
 import { createDockerExecutor } from "../execution/executor.js";
 import type { RepairInput } from "../fixer/index.js";
-import { LiveFixerError, loadCulpritDiff, loadRepairFiles, readSymptom } from "../fixer/live.js";
+import { LiveFixerError, loadRepairFiles, readSymptom } from "../fixer/live.js";
 import { validRepairPaths } from "../fixer/paths.js";
 import { git } from "../git/command.js";
 import { createEngine, type EngineOptions } from "../investigator/engine.js";
@@ -205,13 +205,10 @@ const CASE_INPUT_ERRORS: ReadonlySet<string> = new Set([
   "bad_history",
 ]);
 
-/** The reviewed repro's symptom note and the culprit's diff. Both are optional context. */
+/** The reviewed repro's symptom note is optional context for the Fixer. */
 async function repairContext(
   casesDir: string,
   item: RegressionCase,
-  repository: string,
-  investigation: InvestigationResult,
-  signal: AbortSignal,
 ): Promise<RepairInput["context"]> {
   let caseDir: string | undefined;
   try {
@@ -219,12 +216,8 @@ async function repairContext(
   } catch {
     caseDir = undefined;
   }
-  const { culprit, parent } = investigation;
-  const [symptom, culpritDiff] = await Promise.all([
-    readSymptom(item, caseDir),
-    culprit && parent ? loadCulpritDiff(item, repository, { culprit, parent }, signal) : null,
-  ]);
-  return { symptom, culpritDiff };
+  const symptom = await readSymptom(item, caseDir);
+  return { symptom };
 }
 
 function failedRepair(investigation: InvestigationResult, attempt: number): PatchProposal {
@@ -336,8 +329,7 @@ export async function runLiveVerified(
   const casesDir = environment.casesDir ?? resolve("cases");
   const loadContext =
     environment.loadContext ??
-    ((item, repository, investigation, signal) =>
-      repairContext(casesDir, item, repository, investigation, signal));
+    ((item) => repairContext(casesDir, item));
   const bound: VerificationServices = {
     // Services pass through intact, including an optional `submit`: supplying it is the caller's
     // explicit opt-in. Only `plan` is wrapped, to pin the approved repair files.

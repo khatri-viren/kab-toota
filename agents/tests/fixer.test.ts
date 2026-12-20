@@ -73,7 +73,7 @@ describe("repairPrompt", () => {
     expect(prompt.startsWith("Task:")).toBe(true);
     expect(prompt).toContain("read-only");
     expect(prompt).toContain("strict JSON only");
-    expect(prompt).toContain("3".repeat(40));
+    expect(prompt).not.toContain("3".repeat(40));
     expect(prompt).toContain("src/add.js");
     expect(prompt).toContain("expected 2, received 0");
     expect(prompt).not.toContain('"verifierFeedback": "');
@@ -81,40 +81,45 @@ describe("repairPrompt", () => {
     expect(prompt).toContain("reported symptom's exact failure signature");
     expect(prompt).toContain("() => (text) => ...");
     expect(prompt).toContain('"symptom": null');
-    expect(prompt).toContain('"introducingChange": null');
+    expect(prompt).not.toContain('"introducingChange"');
+    expect(prompt).not.toContain('"badBase"');
+    expect(prompt).not.toContain('"introducedBy"');
+    expect(prompt).not.toContain('"passingParent"');
   });
-  it("includes a clean symptom and culprit diff, and withholds unsafe or oversized ones", () => {
+  it("includes only a clean symptom and withholds unsafe or oversized symptom text", () => {
     const diff = "diff --git a/src/add.js b/src/add.js\n-  return a + b;\n+  return a - b;\n";
     const prompt = repairPrompt(
-      input({ context: { symptom: "  Adding returns the difference.\n", culpritDiff: diff } }),
+      input({ context: { symptom: "  Adding returns the difference.\n" } }),
     );
     expect(prompt).toContain('"symptom": "Adding returns the difference."');
-    expect(prompt).toContain("+  return a - b;");
+    expect(prompt).not.toContain("+  return a - b;");
+    expect(prompt).not.toContain(diff);
+    expect(prompt).not.toContain('"introducingChange"');
+    expect(prompt).not.toContain('"introducedBy"');
+    expect(prompt).not.toContain('"passingParent"');
     const secret = ["gh", "p_", "a".repeat(30)].join("");
     for (const context of [
       { symptom: `uses ${secret}` },
       { symptom: "x".repeat(1100) },
       { symptom: "bad \u202e text" },
-      { culpritDiff: diff.replace("\n-", "\r\n-") },
-      { culpritDiff: `${diff}${"+x\n".repeat(6000)}` },
     ]) {
       const text = repairPrompt(input({ context }));
       expect(text).toContain("(withheld)");
       expect(text).not.toContain(secret);
       expect(text).not.toContain("+x\n+x");
     }
-    for (const context of [null, [], { symptom: 5 }, { other: "x" }]) {
+    for (const context of [null, [], { symptom: 5 }, { other: "x" }, { culpritDiff: "x" }]) {
       rejects(() => repairPrompt(input({ context } as never)));
     }
   });
-  it("drops the culprit diff rather than refusing when the files fill the prompt", () => {
+  it("refuses when the approved files and symptom fill the prompt", () => {
     const worst = `${'"\\'.repeat(5)}${'"'.repeat(2)}\n`.repeat(2000).slice(0, 24 * 1024 - 1);
     const content = `${worst.slice(0, -1)}\n`;
     const prompt = repairPrompt(
       input({
         source: { path: "src/a.js", content },
         test: { path: "tests/a.test.js", content },
-        context: { symptom: "s".repeat(1000), culpritDiff: '"\\'.repeat(5000) },
+        context: { symptom: "s".repeat(1000) },
       }),
     );
     expect(Buffer.byteLength(prompt)).toBeLessThanOrEqual(MAX_PROMPT_BYTES);
