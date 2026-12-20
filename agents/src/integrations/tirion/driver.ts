@@ -1,7 +1,8 @@
 /**
  * Opt-in `RepairDriver` factory around the headless Tirion client (PLAN.md §11, §13).
  *
- * Programmatic only: no CLI flag, environment variable or default reaches it. It never builds a
+ * Opt-in only: the explicit `live --repair` CLI flags or code; no environment variable or default
+ * reaches it. It never builds a
  * sample or fixture driver. Each call runs the existing client exactly once (one model request,
  * tools denied) inside a caller-supplied, trusted, isolated and EMPTY directory. It never retries;
  * `generateRepair` owns the single plan-allowed retry and decides it from the settled cost.
@@ -17,6 +18,7 @@ import { BudgetError, type BudgetLimits, emptyBudget, reserve } from "../../runt
 import { fixtureDriver } from "../../runtime/fixtures.js";
 import type { RepairDriver } from "../../runtime/repair.js";
 import {
+  isLiveModel,
   MAX_TIMEOUT_SECONDS,
   runTirion,
   type SampleProfile,
@@ -36,7 +38,7 @@ export type TirionClient = (req: TirionRequest, options?: TirionOptions) => Prom
 /** What the accounting function is told about the call whose usage it is verifying. */
 export interface UsageContext {
   readonly profile: SampleProfile;
-  readonly model: (typeof sampleModels)[SampleProfile];
+  readonly model: string;
 }
 
 /**
@@ -52,6 +54,8 @@ export type UsageAccounting = (
 export interface TirionDriverOptions {
   /** Explicit supported profile (`claude-plan` or `chatgpt`). No default. */
   readonly profile: SampleProfile;
+  /** Explicit model from `liveModels[profile]`. Default: the profile's sample model. */
+  readonly model?: string;
   /** Budget ceilings the workflow enforces with this driver. Copied, not retained. */
   readonly limits: BudgetLimits;
   /** Per-call reservation in micro-dollars (positive integer that fits every limit). */
@@ -178,7 +182,10 @@ export function createTirionRepairDriver(options: TirionDriverOptions): RepairDr
   if (options.client !== undefined && typeof options.client !== "function") {
     reject("client must be a function");
   }
-  const model = sampleModels[profile];
+  if (options.model !== undefined && !isLiveModel(profile, options.model)) {
+    reject("model is not allowed for this profile");
+  }
+  const model = options.model ?? sampleModels[profile];
   const id = options.id ?? `tirion-${profile}-${model}-v1`;
   checkId(id);
   const limits = checkBudget(options.limits, options.maxMicros);
@@ -209,7 +216,14 @@ export function createTirionRepairDriver(options: TirionDriverOptions): RepairDr
         try {
           // Exactly one client call. Never retried here.
           result = await client(
-            { cwd: before.cwd, prompt, signal, timeoutSeconds, profile },
+            {
+              cwd: before.cwd,
+              prompt,
+              signal,
+              timeoutSeconds,
+              profile,
+              ...(options.model === undefined ? {} : { model }),
+            },
             clientOptions,
           );
         } catch {
