@@ -182,7 +182,7 @@ test("runs jobs with exactly the expected container restrictions", async () => {
     ...["--security-opt", "no-new-privileges", "--user", "1000:1000"],
     ...["--cpus", "2", "--pids-limit", "256"],
     ...["--memory", `${1024 * MiB}`, "--memory-swap", `${1024 * MiB}`, "--log-driver", "none"],
-    ...["--tmpfs", `/work:${tmpfs},size=${512 * MiB},uid=1000,gid=1000,mode=0700`],
+    ...["--tmpfs", `/work:${tmpfs},size=${1024 * MiB},uid=1000,gid=1000,mode=0700`],
     ...["--tmpfs", `/tmp:${tmpfs},size=${128 * MiB},uid=1000,gid=1000,mode=0700`],
     ...["--mount", `type=bind,src=${join(stateDir, "cases", snapshot)},dst=/case,readonly`],
     ...["--env", "HOME=/tmp", "--env", "CI=1", "--env", "NO_COLOR=1", "--env", "FORCE_COLOR=0"],

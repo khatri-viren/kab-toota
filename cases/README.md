@@ -22,7 +22,7 @@ node dist/agents/src/investigator/main.js prefetch <caseId> --run <runId>
 
 ## Cases
 
-Interval size is the number of first-parent commits in `good..bad`.
+Interval size is the number of first-parent commits in `good..bad`. An admissible case needs at least 4 commits in that interval.
 
 | Case | Symptom | Repository | License | Interval |
 |---|---|---|---|---|
@@ -53,7 +53,7 @@ The `suite` commands call each project's test runner directly and leave out lint
 
 - [ ] Permissive license, public repository, small full clone.
 - [ ] Documented as a bug, not an intentional change.
-- [ ] Full SHAs; `good` is on the first-parent line of `bad`, with at least 8 commits between.
+- [ ] Full SHAs; `good` is on the first-parent line of `bad`, with at least 4 commits between.
 - [ ] Runs offline from source on the pinned runtime.
 - [ ] The repro exits 0 on correct behaviour, and exits 1 with the signature only for this symptom. Every other failure has a different message.
 - [ ] Two passes at `good` and two matching failures at `bad`, in clean containers.

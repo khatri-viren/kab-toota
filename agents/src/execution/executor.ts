@@ -31,10 +31,10 @@ export const DEFAULT_LIMITS: Readonly<Limits> = {
   cpus: 2,
   memoryBytes: 1024 * MiB,
   pids: 256,
-  workBytes: 512 * MiB,
+  workBytes: 1024 * MiB,
   tmpBytes: 128 * MiB,
   outputBytes: MiB,
-  archiveBytes: 512 * MiB,
+  archiveBytes: 1024 * MiB,
 };
 
 export interface DockerExecutorOptions {
