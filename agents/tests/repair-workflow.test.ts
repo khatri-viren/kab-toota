@@ -152,7 +152,13 @@ it("does not forward an invalid proposal to verification or log model text", asy
     actualMicros: 0,
   });
   const verify = vi.spyOn(options.workers, "verifier");
-  expect((await runDemo(options))?.cases[0].risks).toContain("invalid_proposal");
+  const report = await runDemo(options);
+  expect(report?.cases[0].risks).toContain("invalid_proposal");
+  expect(report?.cases[0].risks).toContain("invalid_proposal_format");
+  expect(snapshot().results[0].risks).toContain("invalid_proposal_format");
+  expect(snapshot().events).toContainEqual(
+    expect.objectContaining({ stage: "fixer", event: "completed", reasonCode: "invalid_proposal_format" }),
+  );
   expect(verify).not.toHaveBeenCalled();
   expect(JSON.stringify(snapshot())).not.toContain("unsafe output");
 });

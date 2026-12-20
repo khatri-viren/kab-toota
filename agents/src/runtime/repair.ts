@@ -86,7 +86,9 @@ export async function generateRepair(
       return proposal;
     } catch (error) {
       if (!(error instanceof FixerError)) throw error;
-      return failed("invalid_proposal");
+      const proposal = failed("invalid_proposal");
+      if (proposal.status !== "failed") throw new Error("Invalid repair failure state");
+      return { ...proposal, reasonCode: error.failureCode ?? "invalid_proposal_format" };
     }
   }
   throw new Error("Unreachable retry state");

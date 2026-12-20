@@ -238,6 +238,9 @@ async function runWorkflow(
             (repair
               ? `${label}repair ${repair.status}${current.budget.calls.some((call) => call.caseId === caseId && call.estimated) ? "; usage_unresolved (estimated)" : ""}; run spend (micros): ${spendLabel(current.budget)}`
               : `${label}${stage} ${verified?.decision ?? event}`),
+          ...(repair?.status === "failed" && repair.reasonCode
+            ? { reasonCode: repair.reasonCode }
+            : {}),
           evidenceRefs:
             repair?.status === "proposed"
               ? [repair.test.ref, repair.implementation.ref]

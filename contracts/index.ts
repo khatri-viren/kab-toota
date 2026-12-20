@@ -48,6 +48,16 @@ export type InvestigationResult = z.infer<typeof InvestigationResult>;
 
 const artifact = z.strictObject({ ref: id, sha256: digest });
 const attempt = z.int().min(1).max(2);
+export const RepairFailureCode = z.enum([
+  "invalid_proposal_format",
+  "invalid_proposal_size",
+  "invalid_proposal_edit_count",
+  "invalid_proposal_edit_shape",
+  "invalid_proposal_edit_match",
+  "invalid_proposal_content",
+  "invalid_proposal_unchanged",
+]);
+export type RepairFailureCode = z.infer<typeof RepairFailureCode>;
 const patch = { ...identity, base: sha, attempt };
 export const PatchProposal = z.discriminatedUnion("status", [
   z.strictObject({
@@ -56,7 +66,12 @@ export const PatchProposal = z.discriminatedUnion("status", [
     test: artifact,
     implementation: artifact,
   }),
-  z.strictObject({ ...patch, status: z.literal("failed"), reason: text }),
+  z.strictObject({
+    ...patch,
+    status: z.literal("failed"),
+    reason: text,
+    reasonCode: RepairFailureCode.optional(),
+  }),
 ]);
 export type PatchProposal = z.infer<typeof PatchProposal>;
 
@@ -96,6 +111,7 @@ export const RunEvent = z.strictObject({
   attempt,
   status: id,
   summary: text,
+  reasonCode: RepairFailureCode.optional(),
   evidenceRefs: refs,
   executionSha: sha.optional(),
   elapsedMs: count.optional(),
@@ -164,6 +180,7 @@ export const contracts = {
   RegressionCase,
   InvestigationResult,
   PatchProposal,
+  RepairFailureCode,
   VerificationResult,
   RunEvent,
   MorningReport,

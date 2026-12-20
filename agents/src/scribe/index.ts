@@ -46,7 +46,7 @@ function safeSkipReason(
 }
 // Only known controller codes may cross the boundary. Never propagate arbitrary failure prose.
 const reasonCode =
-  /^(?:invalid_repair_input|cancelled_or_expired|usage_unresolved|invalid_proposal|budget_(?:overrun|overflow|run_limit|provider_limit|case_limit|invalid_limits|invalid_amount|invalid_state|invalid_call)|tirion_(?:transient|timeout|aborted|invalid_request|spawn_error|nonzero_exit|output_too_large|invalid_output|usage_limit))$/;
+  /^(?:invalid_repair_input|cancelled_or_expired|usage_unresolved|invalid_proposal|invalid_proposal_(?:format|size|edit_count|edit_shape|edit_match|content|unchanged)|budget_(?:overrun|overflow|run_limit|provider_limit|case_limit|invalid_limits|invalid_amount|invalid_state|invalid_call)|tirion_(?:transient|timeout|aborted|invalid_request|spawn_error|nonzero_exit|output_too_large|invalid_output|usage_limit))$/;
 
 export function describeCase(
   runId: string,
@@ -115,8 +115,10 @@ export function describeCase(
     risks.push("No matching target analysis.");
   }
   if (scan?.gate === "fail") risks.push("Target quality gate failed.");
-  if (patch?.status === "failed")
+  if (patch?.status === "failed") {
     risks.push(reasonCode.test(patch.reason) ? patch.reason : "Repair generation failed.");
+    if (patch.reasonCode && reasonCode.test(patch.reasonCode)) risks.push(patch.reasonCode);
+  }
   if (input.usageUnresolved) risks.push("usage_unresolved");
   return MorningReport.shape.cases.element.parse({
     caseId: item.caseId,
