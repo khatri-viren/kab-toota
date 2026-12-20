@@ -68,8 +68,8 @@ export interface TirionDriverOptions {
   readonly trustedIsolation: true;
   readonly accounting: UsageAccounting;
   /**
-   * Explicit opt-in for subscription routes, whose charge cannot be proven: the fixed per-call
-   * estimate, in micro-dollars, recorded (and marked as an estimate) when `accounting` proves no
+   * Fixed per-call budget estimate for routes whose charge cannot be proven: the estimate, in
+   * micro-dollars, recorded (and marked as an estimate) when `accounting` proves no
    * charge. A positive integer no larger than `maxMicros`. Without it, such a call stays unresolved
    * and blocks every later paid call.
    */

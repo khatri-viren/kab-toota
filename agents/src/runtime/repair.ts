@@ -20,7 +20,7 @@ export interface RepairContext {
   driver: RepairDriver;
   deadlineMs: number;
   signal?: AbortSignal;
-  state: { budget: BudgetState; artifacts: Record<string, string> };
+  state: { budget: BudgetState; artifacts: Record<string, string>; usageLimitReached?: boolean };
   checkpoint: () => void;
 }
 
@@ -48,6 +48,7 @@ export async function generateRepair(
     return failed("invalid_repair_input");
   }
   for (let retry = 0; retry <= 1; retry++) {
+    if (context.state.usageLimitReached) return failed("tirion_usage_limit");
     const remaining = deadlineMs - Date.now();
     if (remaining <= 0 || context.signal?.aborted) return failed("cancelled_or_expired");
     const callId = createHash("sha256")
@@ -70,6 +71,7 @@ export async function generateRepair(
     const timeout = AbortSignal.timeout(Math.min(remaining, 900_000));
     const signal = context.signal ? AbortSignal.any([timeout, context.signal]) : timeout;
     const { result, actualMicros, estimated } = await driver.invoke(prompt, signal);
+    if (!result.ok && result.kind === "usage_limit") context.state.usageLimitReached = true;
     if (actualMicros !== null) {
       state.budget = settle(state.budget, callId, actualMicros, { estimated: estimated === true });
     }

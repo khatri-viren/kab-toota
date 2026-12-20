@@ -269,6 +269,15 @@ describe("runTirion", () => {
     expect(h.children[0]?.killed).toEqual(["SIGKILL"]);
   });
 
+  it("classifies provider usage-limit errors from result-json without exposing provider text", async () => {
+    const h = harness((c) =>
+      c.finish(0, JSON.stringify({ outcome: "failed", error: { code: "rate_limit_error", message: "subscription quota details" } })),
+    );
+    const result = await runTirion(req(), { spawnFn: h.spawnFn });
+    expect(result).toMatchObject({ ok: false, kind: "usage_limit", message: "provider usage limit reached" });
+    expect(JSON.stringify(result)).not.toContain("subscription quota details");
+  });
+
   it("fails closed on malformed, empty or error-flagged result JSON despite exit 0", async () => {
     for (const body of [
       "not json",

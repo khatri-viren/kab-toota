@@ -46,6 +46,8 @@ const positiveMicros = z
   .transform(Number)
   .pipe(z.int().positive());
 const budgetMicros = positiveMicros.refine((value) => value >= 2);
+/** Conservative subscription accounting placeholder ($0.25 per unknown call, in micro-dollars). */
+export const DEFAULT_UNKNOWN_CALL_MICROS = 250_000;
 const profiles = z.enum(["claude-plan", "chatgpt"]);
 const sonarProject = z
   .string()
@@ -159,11 +161,13 @@ function parseLiveArgs(argv: string[]) {
     (v) => v !== undefined,
   );
   if (!repair) return repairOnly || approveSource.length > 0 ? null : base;
+  const unknownCallMicros =
+    estimate ?? (profile === "claude-plan" ? DEFAULT_UNKNOWN_CALL_MICROS : undefined);
   if (
     profile === undefined ||
     model === undefined ||
     budget === undefined ||
-    (estimate !== undefined && estimate > budget) ||
+    (unknownCallMicros !== undefined && unknownCallMicros > budget) ||
     !isLiveModel(profile, model) ||
     approveSource.length === 0 ||
     approveSource.some((caseId) => !allIds.includes(caseId)) ||
@@ -171,7 +175,7 @@ function parseLiveArgs(argv: string[]) {
   )
     return null;
   const flags: RepairFlags = { profile, model, budgetMicros: budget, approveSource };
-  if (estimate !== undefined) flags.estimateMicros = estimate;
+  if (unknownCallMicros !== undefined) flags.estimateMicros = unknownCallMicros;
   if (project !== undefined && organization !== undefined) flags.sonar = { project, organization };
   return { ...base, repair: flags };
 }

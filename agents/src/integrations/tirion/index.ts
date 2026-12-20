@@ -84,7 +84,9 @@ export type TirionFailureKind =
   | "nonzero_exit"
   | "output_too_large"
   /** Exit 0 but stdout was not a usable result-json object, or it reported an error. */
-  | "invalid_output";
+  | "invalid_output"
+  /** Provider rejected the request because subscription usage or rate limits were exhausted. */
+  | "usage_limit";
 
 export interface TirionFailure {
   readonly ok: false;
@@ -233,8 +235,23 @@ export function parseResultJson(
     return { error: "result JSON is not an object" };
   }
   const obj = parsed as Record<string, unknown>;
+  const error = obj.error;
+  const errorCode =
+    typeof error === "object" && error !== null && "code" in error && typeof error.code === "string"
+      ? error.code.toLowerCase()
+      : typeof error === "string"
+        ? error.toLowerCase()
+        : "";
+  const errorMessage =
+    typeof error === "object" && error !== null && "message" in error && typeof error.message === "string"
+      ? error.message.toLowerCase()
+      : "";
+  const usageLimit = /(?:rate.?limit|usage.?limit|quota.?exceed|insufficient_quota)/.test(
+    `${errorCode} ${errorMessage}`,
+  );
+  if (usageLimit) return { error: "provider usage limit reached" };
   if (obj.is_error === true || obj.isError === true) return { error: "result reports an error" };
-  if (obj.error !== undefined && obj.error !== null && obj.error !== false) {
+  if (error !== undefined && error !== null && error !== false) {
     return { error: "result reports an error" };
   }
   // https://www.tirioncode.com/docs/automation/ — never interpret diagnostics as a patch.
@@ -385,7 +402,15 @@ export async function runTirion(
         );
       }
       const parsed = parseResultJson(Buffer.concat(chunks).toString("utf8"));
-      if ("error" in parsed) return finish(fail("invalid_output", parsed.error, code, signal));
+      if ("error" in parsed)
+        return finish(
+          fail(
+            parsed.error === "provider usage limit reached" ? "usage_limit" : "invalid_output",
+            parsed.error,
+            code,
+            signal,
+          ),
+        );
       finish({
         ok: true,
         text: parsed.text,

@@ -91,6 +91,7 @@ it("runs the verified pipeline with the chosen model, budget, approvals and scan
       profile: "claude-plan",
       model: "claude-opus-5",
       budgetMicros: 2_000_000,
+      estimateMicros: 250_000,
       approveSource: ["case-one"],
       sonar: { project: "khatri-viren_kab-toota-mustache", organization: "khatri-viren" },
     },
@@ -112,7 +113,7 @@ it("runs without a scanner, never reads a token, and repeats every flag in the r
     stopAfter: "bisector",
   });
   expect(console.log).toHaveBeenCalledWith(
-    `Paused live run live-run; resume with npm start -- live live-run case-one ${REPAIR.join(" ")} --resume`,
+    `Paused live run live-run; resume with npm start -- live live-run case-one ${REPAIR.slice(0, 7).join(" ")} --estimate 250000 ${REPAIR.slice(7).join(" ")} --resume`,
   );
 });
 

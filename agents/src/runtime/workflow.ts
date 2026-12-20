@@ -34,6 +34,7 @@ const state = z.strictObject({
   results: z.array(outcome),
   active: z.strictObject({ caseId: id, deadlineMs: z.int().positive() }).optional(),
   budget: BudgetState,
+  usageLimitReached: z.boolean().optional(),
   artifacts: z.record(id, z.string()),
   endpoints: z.boolean().optional(),
   investigation: InvestigationResult.optional(),
@@ -234,7 +235,7 @@ async function runWorkflow(
           summary:
             progress ??
             (repair
-              ? `${label}repair ${repair.status}; run spend (micros): ${spendLabel(current.budget)}`
+              ? `${label}repair ${repair.status}${current.budget.calls.some((call) => call.caseId === caseId && call.estimated) ? "; usage_unresolved (estimated)" : ""}; run spend (micros): ${spendLabel(current.budget)}`
               : `${label}${stage} ${verified?.decision ?? event}`),
           evidenceRefs:
             repair?.status === "proposed"
@@ -418,7 +419,19 @@ async function runWorkflow(
         ...repair(1),
         ...repair(2),
         step("scribe", async () => {
-          current.results.push(describeCase(runId, item, current, synthetic));
+          current.results.push(
+            describeCase(
+              runId,
+              item,
+              {
+                ...current,
+                usageUnresolved: current.budget.calls.some(
+                  (call) => call.caseId === caseId && call.estimated === true,
+                ),
+              },
+              synthetic,
+            ),
+          );
           delete current.active;
           delete current.endpoints;
           delete current.investigation;

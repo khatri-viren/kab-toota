@@ -80,17 +80,54 @@ it("retries one transient failure only after known accounting", async () => {
   expect(JSON.stringify(snapshot())).not.toContain("sensitive");
 });
 
-it("keeps going after an estimated call, and never reports the estimate as spend", async () => {
-  vi.mocked(driver.invoke).mockImplementationOnce(async (prompt, signal) => ({
+it("settles unknown usage for two cases at the estimate, marks it unresolved, and calls both", async () => {
+  options.queue.push(synthetic(runId, "other").RegressionCase);
+  driver.limits = {
+    runMicros: 2,
+    caseMicros: 2,
+    providerMicros: { tirion: 2, omega: 0 },
+    backupMicros: 0,
+  };
+  vi.mocked(driver.invoke).mockImplementation(async (prompt, signal) => ({
     ...(await fixtureDriver.invoke(prompt, signal)),
     actualMicros: 1,
     estimated: true,
   }));
   const result = await runDemo(options);
-  expect(snapshot().budget.calls).toMatchObject([{ actualMicros: 1, estimated: true }]);
+  expect(driver.invoke).toHaveBeenCalledTimes(2);
+  expect(snapshot().budget.calls).toHaveLength(2);
+  expect(snapshot().budget.calls).toMatchObject([
+    { actualMicros: 1, estimated: true },
+    { actualMicros: 1, estimated: true },
+  ]);
   expect(result?.costMicros).toBeNull();
-  expect(result?.cases[0].risks).not.toContain("usage_unresolved");
-  expect(JSON.stringify(snapshot().events)).toContain("run spend (micros): 1 (estimated)");
+  expect(result?.cases.map((item) => item.risks)).toEqual([
+    expect.arrayContaining(["usage_unresolved"]),
+    expect.arrayContaining(["usage_unresolved"]),
+  ]);
+  expect(JSON.stringify(snapshot().events)).toContain("usage_unresolved (estimated)");
+});
+
+it("marks a provider usage-limit error and makes no further calls, while the run completes", async () => {
+  options.queue.push(synthetic(runId, "other").RegressionCase);
+  vi.mocked(driver.invoke).mockResolvedValue({
+    result: {
+      ok: false,
+      kind: "usage_limit",
+      retryable: false,
+      message: "provider usage limit reached",
+      exitCode: 0,
+      signal: null,
+      durationMs: 1,
+    },
+    actualMicros: 1,
+    estimated: true,
+  });
+  const result = await runDemo(options);
+  expect(driver.invoke).toHaveBeenCalledTimes(1);
+  expect(result?.cases).toHaveLength(2);
+  expect(result?.cases[0]?.risks).toEqual(expect.arrayContaining(["tirion_usage_limit", "usage_unresolved"]));
+  expect(result?.cases[1]?.risks).toContain("tirion_usage_limit");
 });
 
 it("never retries a disconnect with unknown usage", async () => {

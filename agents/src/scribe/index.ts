@@ -14,6 +14,7 @@ interface Evidence {
   investigation?: InvestigationResult;
   patch?: PatchProposal;
   verification?: VerificationResult;
+  usageUnresolved?: boolean;
 }
 const actions = {
   ready_for_review: "Review the implementation and regression test before merging.",
@@ -45,7 +46,7 @@ function safeSkipReason(
 }
 // Only known controller codes may cross the boundary. Never propagate arbitrary failure prose.
 const reasonCode =
-  /^(?:invalid_repair_input|cancelled_or_expired|usage_unresolved|invalid_proposal|budget_(?:overrun|overflow|run_limit|provider_limit|case_limit|invalid_limits|invalid_amount|invalid_state|invalid_call)|tirion_(?:transient|timeout|aborted|invalid_request|spawn_error|nonzero_exit|output_too_large|invalid_output))$/;
+  /^(?:invalid_repair_input|cancelled_or_expired|usage_unresolved|invalid_proposal|budget_(?:overrun|overflow|run_limit|provider_limit|case_limit|invalid_limits|invalid_amount|invalid_state|invalid_call)|tirion_(?:transient|timeout|aborted|invalid_request|spawn_error|nonzero_exit|output_too_large|invalid_output|usage_limit))$/;
 
 export function describeCase(
   runId: string,
@@ -116,6 +117,7 @@ export function describeCase(
   if (scan?.gate === "fail") risks.push("Target quality gate failed.");
   if (patch?.status === "failed")
     risks.push(reasonCode.test(patch.reason) ? patch.reason : "Repair generation failed.");
+  if (input.usageUnresolved) risks.push("usage_unresolved");
   return MorningReport.shape.cases.element.parse({
     caseId: item.caseId,
     verdict: investigation?.verdict ?? "invalid",
