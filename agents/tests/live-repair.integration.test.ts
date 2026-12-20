@@ -243,10 +243,41 @@ describe("verified live run", () => {
     expect(services.lookup).not.toHaveBeenCalled();
   }, 60_000);
 
-  it("does not certify when the scanner gate fails, and asks for exactly one more proposal", async () => {
+  it("passes verifier feedback into a real second repair call after needs_work", async () => {
     addCase("clear", outcomes(6, 3));
     const driver = driverFor();
-    const services = servicesFor("fail");
+    driver.invoke.mockImplementation(async (prompt: string) => ({
+      result: {
+        ok: true,
+        durationMs: 0,
+        text: JSON.stringify({
+          source: [
+            {
+              find: [...prompt.matchAll(/export const calc = \(\) => \d+; \/\/ [\w-]+/g)].at(
+                -1,
+              )?.[0],
+              replace: "export const calc = () => 42;",
+            },
+          ],
+          test: [
+            {
+              find: "calc();\n",
+              replace: 'calc();\nif (calc() !== 42) throw new Error("expected 42");\n',
+            },
+          ],
+        }),
+      },
+      actualMicros: prompt.includes('"attempt": 2') ? 0 : null,
+    }));
+    const services = servicesFor();
+    services.execute.mockImplementation(async (_item, request) => {
+      const evidenceRefs = [`ev-${request.step}`];
+      const diffSha256 = [...request.diffSha256];
+      if (request.step === "red")
+        return { status: "failed", kind: "expected", diffSha256, evidenceRefs };
+      if (request.step === "green") return { status: "failed", diffSha256, evidenceRefs };
+      return { status: "passed", diffSha256, evidenceRefs };
+    });
     const report = await runLiveVerified(
       options(["clear"], driver, services),
       environment(newFake()),
@@ -254,6 +285,11 @@ describe("verified live run", () => {
     expect(report?.totals.ready).toBe(0);
     expect(report?.cases[0]).toMatchObject({ decision: "needs_work" });
     expect(driver.invoke).toHaveBeenCalledTimes(2);
+    const retryPrompt = driver.invoke.mock.calls[1]?.[0] as string;
+    expect(retryPrompt).toContain('"attempt": 2');
+    expect(retryPrompt).toContain(
+      '"verifierFeedback": "The new test still failed with the fix applied. Make the fix satisfy the same regression test."',
+    );
   }, 60_000);
 
   it("fails only the case when its approved file is missing, without a model call", async () => {

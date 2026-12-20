@@ -42,6 +42,15 @@ describe("budget ledger", () => {
     expect(spentMicros(emptyBudget())).toBe(0);
   });
 
+  it("reserves a same-case retry while usage is unknown, but blocks other cases", () => {
+    const outstanding = reserve(emptyBudget(), limits, call("call-1"));
+    const retry = reserve(outstanding, limits, call("call-2"));
+    expect(retry.calls.map((entry) => entry.actualMicros)).toEqual([null, null]);
+    expect(() => reserve(retry, limits, call("call-3", { caseId: "other" }))).toThrow(
+      /outstanding/i,
+    );
+  });
+
   it("reserves, reports unknown spend while outstanding, then settles", () => {
     const reserved = reserve(emptyBudget(), limits, call("call-1"));
     expect(reserved.calls).toEqual([
@@ -78,9 +87,11 @@ describe("budget ledger", () => {
     expect(next.calls).toHaveLength(2);
   });
 
-  it("allows only one outstanding reservation", () => {
+  it("allows an unknown retry only for its case", () => {
     const reserved = reserve(emptyBudget(), limits, call("call-1"));
-    expect(code(() => reserve(reserved, limits, call("call-2")))).toBe("outstanding");
+    expect(code(() => reserve(reserved, limits, call("call-2", { caseId: "other" })))).toBe(
+      "outstanding",
+    );
     const next = reserve(settle(reserved, "call-1", 10), limits, call("call-2"));
     expect(next.calls).toHaveLength(2);
   });
@@ -286,7 +297,7 @@ describe("budget ledger", () => {
       {
         calls: [
           { ...entry, callId: "call-a" },
-          { ...entry, callId: "call-b" },
+          { ...entry, callId: "call-b", caseId: "other" },
         ],
       },
       {

@@ -84,7 +84,12 @@ export const BudgetState = z.strictObject({ calls: z.array(record) }).superRefin
     total += call.actualMicros ?? call.reservedMicros;
     if (!Number.isSafeInteger(total)) fail("total overflows a safe integer");
     const last = i === state.calls.length - 1;
-    if (call.actualMicros === null && !last) fail("only the last call may be outstanding");
+    const unresolvedCase = state.calls
+      .slice(0, i)
+      .find((previous) => previous.actualMicros === null)?.caseId;
+    if (call.actualMicros === null && unresolvedCase && unresolvedCase !== call.caseId) {
+      fail("outstanding calls must belong to one case");
+    }
     if (call.actualMicros === null && call.estimated) fail("an outstanding call has no estimate");
     if (call.actualMicros !== null && call.actualMicros > call.reservedMicros && !last) {
       fail("no call may follow an overrun");
@@ -173,8 +178,11 @@ export function reserve(
   if (current.calls.some((c) => c.actualMicros !== null && c.actualMicros > c.reservedMicros)) {
     throw new BudgetError("overrun", "A call exceeded its reservation; no further calls allowed");
   }
-  if (current.calls.some((c) => c.actualMicros === null)) {
-    throw new BudgetError("outstanding", "A reservation is outstanding; settle it first");
+  if (current.calls.some((c) => c.actualMicros === null && c.caseId !== next.caseId)) {
+    throw new BudgetError(
+      "outstanding",
+      "An outstanding unknown reservation blocks calls for other cases",
+    );
   }
 
   const total = sum(current.calls, next.maxMicros);
