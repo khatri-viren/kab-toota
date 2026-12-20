@@ -4,6 +4,7 @@ import { z } from "zod";
 import { synthetic } from "../../../contracts/fixtures/synthetic.js";
 import { id, type Stage, stages } from "../../../contracts/index.js";
 import { readAudit } from "../evaluation/audit.js";
+import { gitExecutable } from "../git/command.js";
 import { isLiveModel, type SampleProfile } from "../integrations/tirion/index.js";
 import { fixtureWorkers } from "../runtime/fixtures.js";
 import { runLive } from "../runtime/live.js";
@@ -281,7 +282,9 @@ if (argv[0] === "live") {
       : undefined;
   const folder = driver ? "preflight" : "demo";
   try {
-    const executionSha = execFileSync("git", ["rev-parse", "HEAD"], { encoding: "utf8" }).trim();
+    const executionSha = execFileSync(gitExecutable(), ["rev-parse", "HEAD"], {
+      encoding: "utf8",
+    }).trim();
     const stateDir = resolve("agents/state", folder);
     if (driver)
       console.error(

@@ -332,7 +332,7 @@ export async function runLiveVerified(
       ? JSON.stringify(sortedPaths)
       : JSON.stringify({
           paths: sortedPaths,
-          withoutRepair: [...withoutRepair].sort(),
+          withoutRepair: [...withoutRepair].sort((a, b) => (a < b ? -1 : Number(a > b))),
           settings: options.settingsDigest ?? null,
         });
   const mirror = environment.mirror ?? mirrorPath;

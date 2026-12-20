@@ -148,8 +148,9 @@ function settingsDigest(
   cases: Readonly<Record<string, LiveCase>>,
 ): string {
   const { profile, model, budgetMicros, sonar } = options.repair;
+  // Code-unit order, the same as the default sort, so existing digests do not change.
   const sorted = Object.keys(cases)
-    .sort()
+    .sort((a, b) => (a < b ? -1 : Number(a > b)))
     .map((caseId) => [caseId, cases[caseId]]);
   return createHash("sha256")
     .update(

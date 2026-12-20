@@ -376,7 +376,8 @@ export function createSonarScanner(options: SonarScannerOptions): TargetScanner 
         mount: { source: input, target: "/input" },
         ...(options.cache === false ? {} : { cache: { source: cache, target: "/cache" as const } }),
         network: true,
-        env: { SONAR_USER_HOME: options.cache === false ? "/tmp/.sonar" : "/cache" },
+        // /work is the container's private, per-run tmpfs, like its /tmp.
+        env: { SONAR_USER_HOME: options.cache === false ? "/work/.sonar" : "/cache" },
         secretEnv: { SONAR_TOKEN: token },
         script: SCRIPT,
         args: [marker, kind, project, org, version, revision, when],
