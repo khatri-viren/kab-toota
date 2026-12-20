@@ -4,7 +4,7 @@ export function validRepairPath(path: unknown): path is string {
   const segments = path.split("/");
   const name = segments.pop() ?? "";
   return (
-    segments.length <= 3 &&
+    segments.length <= 4 &&
     /^[A-Za-z0-9_][A-Za-z0-9_-]*(?:\.[A-Za-z0-9_-]+)*\.(?:js|ts)$/.test(name) &&
     segments.every(
       (s) => /^[A-Za-z0-9_][A-Za-z0-9_-]*$/.test(s) && s.toLowerCase() !== "node_modules",

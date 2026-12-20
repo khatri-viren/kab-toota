@@ -264,7 +264,7 @@ describe("loadRepairFiles", () => {
       "src/lib",
       "src/.hidden.js",
       "src/node_modules/x.js",
-      "src/a/b/c/d.js",
+      "src/a/b/c/d/e.js",
       ".git/lib.js",
       "src/NODE_MODULES/lib.js",
       "src/lib.js\n",
