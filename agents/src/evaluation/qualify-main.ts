@@ -123,8 +123,10 @@ async function main(): Promise<number> {
     let evidence: ReturnType<typeof loadEvidence> | undefined;
     if (action === "qualify") {
       const file = join(evidenceDir, `${item.candidateId}.json`);
-      if (readdirSafe(evidenceDir).includes(`${item.candidateId}.json`))
+      if (readdirSafe(evidenceDir).includes(`${item.candidateId}.json`)) {
+        await assertPrivatePath(file, process.cwd());
         evidence = loadEvidence(file);
+      }
     }
     const assessment = await assessCandidate(item, { ...options, evidence });
     // A full qualification without evidence is only a screen.

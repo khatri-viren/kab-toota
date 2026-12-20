@@ -143,6 +143,10 @@ export async function assertPrivatePath(
   visible: readonly string[] = ["cases", "runs", "reports", "contracts", "web"],
 ): Promise<void> {
   const target = join(realpathSync.native(dirname(file)), basename(file));
+  const existing = lstatSync(target, { throwIfNoEntry: false });
+  if (existing && (!existing.isFile() || existing.nlink !== 1)) {
+    throw new Error("A private file must be a regular file without aliases");
+  }
   const root = realpathSync.native(repoRoot);
   for (const name of visible) {
     let dir: string;

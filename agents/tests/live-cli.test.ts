@@ -152,6 +152,38 @@ it("omits stop-after from a safe resume hint", async () => {
   );
 });
 
+it("routes deep validation only to the selected case and keeps all history flags in the resume hint", async () => {
+  runLive.mockResolvedValue(undefined);
+  cliArgs(
+    "live",
+    "live-run",
+    "case-one",
+    "case-two",
+    "--history-mode",
+    "deep",
+    "--history-case",
+    "case-two",
+    "--history-max-revisions",
+    "20",
+    "--history-budget-minutes",
+    "12",
+  );
+  await import("../src/cli/index.js");
+
+  const { investigationPolicy } = runLive.mock.calls[0][0];
+  expect(investigationPolicy({ caseId: "case-one" })).toEqual({ mode: "fast" });
+  expect(investigationPolicy({ caseId: "case-two" })).toEqual({
+    mode: "deep",
+    maxRevisions: 20,
+    budgetMs: 720_000,
+  });
+  expect(console.log).toHaveBeenCalledWith(
+    expect.stringContaining(
+      "--history-mode deep --history-case case-two --history-max-revisions 20 --history-budget-minutes 12 --resume",
+    ),
+  );
+});
+
 it("audits only the fixed live artifact paths for a validated run ID", async () => {
   readAudit.mockReturnValue({ valid: true });
   cliArgs("audit", "audit-run");

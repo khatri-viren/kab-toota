@@ -37,6 +37,7 @@ export interface LiveOptions {
   resume: boolean;
   stopAfter?: Stage;
   signal: AbortSignal;
+  investigationPolicy?: DiagnosisOptions["investigationPolicy"];
 }
 
 // The ledger owns observations. The Omega journal owns scheduling and the original
@@ -132,6 +133,7 @@ export async function runLive(options: LiveOptions, environment: LiveEnvironment
     signal: options.signal,
     resume: options.resume,
     stopAfter: options.stopAfter,
+    investigationPolicy: options.investigationPolicy,
     executionSha,
     stateDir,
     workers,
@@ -405,6 +407,7 @@ export async function runLiveVerified(
     signal: options.signal,
     resume: options.resume,
     stopAfter: options.stopAfter,
+    investigationPolicy: options.investigationPolicy,
     executionSha,
     stateDir,
     reportsDir: environment.reportsDir ?? join(stateDir, runId, "reports"),

@@ -30,6 +30,7 @@ import {
 import type { SampleProfile } from "../integrations/tirion/index.js";
 import type { BudgetLimits } from "../runtime/budget.js";
 import {
+  type LiveOptions,
   type LiveVerifiedEnvironment,
   type ProposalDiffLookup,
   type RepairPaths,
@@ -65,6 +66,7 @@ export interface VerifiedRunOptions {
   resume: boolean;
   stopAfter?: "investigator" | "bisector" | "scribe";
   signal: AbortSignal;
+  investigationPolicy?: LiveOptions["investigationPolicy"];
   repair: RepairSettings;
   /** Required when `repair.sonar` is set. Never logged or persisted. */
   token?: string;
@@ -331,6 +333,7 @@ export async function runVerifiedLive(
       resume: options.resume,
       stopAfter: options.stopAfter,
       signal: options.signal,
+      investigationPolicy: options.investigationPolicy,
       driver,
       createServices,
       repairPaths,

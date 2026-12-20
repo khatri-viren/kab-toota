@@ -1,5 +1,5 @@
 import { execFileSync } from "node:child_process";
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
@@ -279,5 +279,10 @@ describe("private paths", () => {
       assertPrivatePath(join(repo, "agents", "state", "registry.json"), repo),
     ).resolves.toBe(undefined);
     await expect(assertPrivatePath(join(root, "registry.json"), repo)).resolves.toBe(undefined);
+    const visible = join(repo, "cases", "public.json");
+    writeFileSync(visible, "{}");
+    const alias = join(repo, "agents", "state", "alias.json");
+    symlinkSync(visible, alias);
+    await expect(assertPrivatePath(alias, repo)).rejects.toThrow(/regular file without aliases/);
   });
 });

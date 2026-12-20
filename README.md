@@ -1,6 +1,6 @@
 # Kab Toota? — When did this break?
 
-Kab Toota is being built to identify which commit introduced a regression in a permitted repository. A diagnosis-only live CLI now connects the investigator to the Omega journal and report flow, using local case manifests, mirrors and isolated containers. Repair, verification and live target scanning are not connected to this CLI. This is not a completed system and does not provide qualifying evidence or a dashboard.
+Kab Toota investigates when a regression appeared in a permitted repository. It runs reviewed reproductions in isolated containers and records evidence in an Omega journal. Repair, verification, and target analysis are explicit opt-ins; diagnosis does not need a model account. A local report or passing audit does not by itself establish a qualifying run.
 
 ## Synthetic offline demo
 
@@ -59,12 +59,23 @@ npm start -- live mustache-queue-01 mustache-indented-partial-lambda --reserve u
 
 `--target-minutes` is the window for selecting queued cases, not a hard total-run deadline; a selected reserve case is allowed to finish after the window. Each active case has a 90-minute deadline, and an expired investigation may be unresolved. SIGINT/SIGTERM requests cancellation and cleanup. Wait for the process to exit before resuming. If state is corrupt, inputs/fingerprint changed, or another process holds the journal lock, stop and inspect private state rather than deleting it or starting over with that ID. A new ID starts a new run, not a continuation.
 
-### Verified repair (opt-in, live)
+### Deep history (opt-in)
 
-`--repair` adds the Fixer, Verifier and optional target scan to the same command. It makes real Tirion calls with the named model (one fresh, empty, read-only ask workspace per call) and, with the Sonar flags, uploads each verified candidate to that SonarCloud project:
+Fast bisection is the default. Deep history follows ordinary bisection with additional distinct probes on both sides of the suspected boundary, so the report can show where a regression disappeared or returned. It uses at most 120 distinct revisions and up to 65 minutes for historical investigation by default. Neither limit is a duration target, and the overall 90-minute case deadline still applies. The report distinguishes observed transitions from gaps; it does not describe partial coverage as exhaustive.
 
 ```sh
-npm start -- live mustache-repair-01 mustache-indented-partial-lambda --repair --profile claude-plan --model claude-opus-5 --budget 2000000 --approve-source mustache-indented-partial-lambda --sonar-project khatri-viren_kab-toota-mustache --sonar-organization khatri-viren
+npm start -- live threejs-deep-pilot-01 threejs-extrude-missing-caps \
+  --history-mode deep --history-max-revisions 120 --history-budget-minutes 65
+```
+
+In a mixed queue, repeat `--history-case <caseId>` for the reviewed cases that should receive deep validation. All other cases remain in fast mode. Reuse the same history settings when resuming. A failed, interrupted, or timed-out sample is not evidence of enough productive work for launch. Project the serial workload from the fastest successful sample per case in its intended mode, excluding optional repair stages that may not run.
+
+### Verified repair (opt-in, live)
+
+`--repair` adds the Fixer and Verifier to the same command. It makes real Tirion calls with the named model (one fresh, empty, read-only ask workspace per call). `--sonar-case` selects the single authorized case whose baseline and candidate may be uploaded. Other approved repairs can pass tests but remain `unverified`:
+
+```sh
+npm start -- live mustache-repair-01 mustache-indented-partial-lambda --repair --profile claude-plan --model claude-opus-5 --budget 2000000 --approve-source mustache-indented-partial-lambda --sonar-case mustache-indented-partial-lambda --sonar-project khatri-viren_kab-toota-mustache --sonar-organization khatri-viren
 ```
 
 - `--model` must be allowlisted for `--profile` (`claude-plan`: `claude-opus-5`, `claude-opus-5-5`, `claude-sonnet-5-5`; `chatgpt`: `gpt-6-luna`). Calls time out after 900 seconds.
@@ -93,8 +104,8 @@ node dist/agents/src/evaluation/main.js score predictions.json <answerKey>
 
 ## Actual work remaining
 
-- Extend the diagnosis-only CLI into the complete Omega repair and verification workflow; the current live CLI runs Investigator and Bisector only.
-- Connect the [verification and reporting backend](BACKEND.md) to the isolated executor and trusted target scanner, then exercise interruption and recovery on an authorized case. The web experience remains separate.
+- Qualify and measure the primary and reserve queues. Target at least 420 minutes of measured primary work plus 180 reserve minutes before launching an unattended run. If no useful case remains, the runner finishes rather than waiting out the clock.
+- Exercise interruption and recovery under a separate run ID, and require a matched passing analysis for the authorized Mustache candidate before launch. A recovery run must not count as uninterrupted overnight evidence. See the [verification and reporting backend](BACKEND.md).
 - Confirm the event gate with organizers and recheck the [product scan](https://sonarcloud.io/dashboard?id=khatri-viren_kab-toota&branch=main) on the final submission SHA. See [reviewed PR scans](BACKEND.md#product-ci-setup) for how to run Sonar from `main`. A passing product scan is not a live target scan or a qualifying overnight run.
 
 See the [runtime handoff](RUNTIME.md) for integration gates and the [team plan](PLAN.md) for milestones. Keep synthetic output clearly distinguished from real evidence.

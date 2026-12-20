@@ -502,8 +502,10 @@ export function createLiveServices(options: LiveServicesOptions): VerificationSe
     lookup: async (expected, context) => {
       if (!submission) return null;
       // A configured but unselected case has nothing to look up and never reaches the adapter.
-      // A project nobody configured is outside the approval and is refused by the submission.
-      if (!scanProjects.has(expected?.project) && knownProjects.has(expected?.project)) return null;
+      if (!scanProjects.has(expected?.project)) {
+        if (knownProjects.has(expected?.project)) return null;
+        throw new SubmissionDenied();
+      }
       return submission.lookup(expected, context);
     },
 

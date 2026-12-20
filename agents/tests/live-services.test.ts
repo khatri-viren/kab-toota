@@ -657,7 +657,7 @@ function mixed(request?: typeof fetch) {
       cases: { "case-1": CASE, "case-2": UNSCANNED },
       scanner: {
         adapter,
-        config: approvedScanner,
+        config: { ...approvedScanner, approvedProjects: [target.project, "other-proj"] },
         selected: ["case-1"],
         token: "token",
         request,
@@ -699,6 +699,12 @@ test("an unselected case never reaches the scanner for lookup, submit or poll", 
     name: "SubmissionDenied",
   });
   expect(await services.poll(other, receipt, context())).toBeNull();
+  // An extra approved project with no selected case is not a scanner route either.
+  await expect(
+    services.lookup({ ...target, project: "other-proj" }, context()),
+  ).rejects.toMatchObject({
+    name: "SubmissionDenied",
+  });
   expect(adapter.lookup).not.toHaveBeenCalled();
   expect(adapter.submit).not.toHaveBeenCalled();
   expect(request).not.toHaveBeenCalled();

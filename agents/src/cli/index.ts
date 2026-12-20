@@ -2,15 +2,16 @@ import { execFileSync } from "node:child_process";
 import { join, resolve } from "node:path";
 import { z } from "zod";
 import { synthetic } from "../../../contracts/fixtures/synthetic.js";
-import { id, type Stage, stages } from "../../../contracts/index.js";
+import { deepPolicy, id, type Stage, stages } from "../../../contracts/index.js";
 import { readAudit } from "../evaluation/audit.js";
 import { gitExecutable } from "../git/command.js";
 import { MUSTACHE_SONAR_PROJECT } from "../integrations/sonar/index.js";
 import { isLiveModel, type SampleProfile } from "../integrations/tirion/index.js";
 import { fixtureWorkers } from "../runtime/fixtures.js";
-import { runLive } from "../runtime/live.js";
+import { type LiveOptions, runLive } from "../runtime/live.js";
 import { sampleDriver } from "../runtime/preflight.js";
 import { runDemo } from "../runtime/workflow.js";
+import { historyArgs, isHistoryFlag, parseHistoryFlags } from "./history.js";
 import { loadSonarToken } from "./token.js";
 
 const demo = z.enum(["demo", "resume"]);
@@ -87,6 +88,7 @@ function parseLiveArgs(argv: string[]) {
   let organization: string | undefined;
   const approveSource: string[] = [];
   const sonarCases: string[] = [];
+  const historyFlags: (string | undefined)[] = [];
   let index = 2;
   const firstCase = id.safeParse(argv[index]);
   if (!firstCase.success || argv[index].startsWith("--")) return null;
@@ -123,6 +125,8 @@ function parseLiveArgs(argv: string[]) {
         count += 1;
       }
       if (count === 0) return null;
+    } else if (isHistoryFlag(flag)) {
+      historyFlags.push(flag, argv[index++]);
     } else if (flag === "--repair" && !repair) {
       repair = true;
     } else if (flag === "--profile" && profile === undefined) {
@@ -163,7 +167,9 @@ function parseLiveArgs(argv: string[]) {
   const allIds = [...caseIds, ...reserveIds];
   if (new Set(allIds).size !== allIds.length || (reserveIds.length > 0 && targetMs === 0))
     return null;
-  const base = { runId: runId.data, caseIds, reserveIds, targetMs, resume, stopAfter };
+  const history = parseHistoryFlags(historyFlags, allIds);
+  if (history === null) return null;
+  const base = { runId: runId.data, caseIds, reserveIds, targetMs, resume, stopAfter, history };
   const repairOnly = [profile, model, budget, estimate, project, organization].some(
     (v) => v !== undefined,
   );
@@ -197,6 +203,7 @@ function resumeCommand(options: NonNullable<ReturnType<typeof parseLiveArgs>>): 
   const args = ["live", options.runId, ...options.caseIds];
   if (options.reserveIds.length > 0) args.push("--reserve", ...options.reserveIds);
   if (options.targetMs > 0) args.push("--target-minutes", String(options.targetMs / 60_000));
+  if (options.history) args.push(...historyArgs(options.history));
   const { repair } = options as { repair?: RepairFlags };
   if (repair) {
     args.push("--repair", "--profile", repair.profile, "--model", repair.model);
@@ -219,6 +226,7 @@ function usage(): void {
       "       npm start -- resume <id> [--queue]\n" +
       "       npm start -- preflight <id> (--chatgpt|--claude-plan) <reservationMicros> (live; uses account quota)\n" +
       "       npm start -- live <runId> <caseId> [caseId ...] [--resume] [--stop-after investigator|bisector|scribe] [--reserve <caseId> ...] [--target-minutes <n>]\n" +
+      "           [--history-mode deep [--history-case <caseId>] ... [--history-max-revisions <2-120>] [--history-budget-minutes <1-65>]]\n" +
       "           [--repair --profile claude-plan|chatgpt --model <model> --budget <micros> [--estimate <micros>] --approve-source <caseId> ...\n" +
       "            [--sonar-project khatri-viren_kab-toota-mustache --sonar-organization <org> --sonar-case <approvedCaseId> ...]]\n" +
       "           (live; model calls; only --sonar-case cases are uploaded to the Mustache project)\n" +
@@ -244,6 +252,13 @@ if (argv[0] === "live") {
     for (const signal of handlers) process.once(signal, abort);
     try {
       let report: Awaited<ReturnType<typeof runLive>>;
+      const { history, ...runOptions } = options;
+      const investigationPolicy: LiveOptions["investigationPolicy"] = history
+        ? ({ caseId }) =>
+            history.caseIds.includes(caseId)
+              ? deepPolicy({ maxRevisions: history.maxRevisions, budgetMs: history.budgetMs })
+              : { mode: "fast" }
+        : undefined;
       if (repair) {
         console.error(
           `Live verified run: real Tirion calls with ${repair.model}; the budget is a reservation, not a billing cap.` +
@@ -261,6 +276,7 @@ if (argv[0] === "live") {
           resume: options.resume,
           stopAfter: options.stopAfter as "investigator" | "bisector" | "scribe" | undefined,
           signal: controller.signal,
+          investigationPolicy,
           repair,
           token,
         });
@@ -269,7 +285,11 @@ if (argv[0] === "live") {
           console.log(`Private reports: ${reports}.json and ${reports}.md`);
         }
       } else {
-        report = await runLive({ ...options, signal: controller.signal });
+        report = await runLive({
+          ...runOptions,
+          signal: controller.signal,
+          ...(investigationPolicy && { investigationPolicy }),
+        });
       }
       const resume = resumeCommand(options);
       console.log(
