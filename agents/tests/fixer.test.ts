@@ -256,7 +256,7 @@ describe("parseRepair", () => {
       ["x".repeat(130 * 1024), "invalid_proposal_size"],
       [reply([], []), "invalid_proposal_edit_count"],
       [reply([{ find: "absent", replace: "x" }], []), "invalid_proposal_edit_match"],
-      [JSON.stringify({ source: fixedSource, test: fixedTest, path: "src/other.js" }), "invalid_proposal_format"],
+      [JSON.stringify({ source: fixedSource, test: fixedTest, path: "src/other.js" }), "invalid_proposal_path"],
     ] as const;
     for (const [text, failureCode] of cases) {
       try {

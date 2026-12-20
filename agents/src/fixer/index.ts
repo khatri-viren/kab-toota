@@ -355,7 +355,12 @@ function applyEdits(original: string, value: unknown, label: string): string {
       Array.isArray(edit) ||
       Object.keys(edit).sort(byCodeUnit).join() !== "find,replace"
     ) {
-      failResponse(`${label} edit shape`, "invalid_proposal_edit_shape");
+      const keys = edit && typeof edit === "object" ? Object.keys(edit) : [];
+      const hasPath = keys.some((key) => /^(?:path|paths|file|files|target)$/i.test(key));
+      failResponse(
+        `${label} edit shape`,
+        hasPath ? "invalid_proposal_path" : "invalid_proposal_edit_shape",
+      );
     }
     const { find, replace } = edit as { find: unknown; replace: unknown };
     if (typeof find !== "string" || find.length === 0 || typeof replace !== "string") {
@@ -385,8 +390,10 @@ function parseModelJson(text: unknown): { source: unknown; test: unknown } {
     value && typeof value === "object" && !Array.isArray(value)
       ? Object.keys(value).sort(byCodeUnit)
       : [];
-  if (keys.join() !== "source,test")
-    failResponse("unexpected shape", "invalid_proposal_format");
+  if (keys.join() !== "source,test") {
+    const hasPath = keys.some((key) => /^(?:path|paths|file|files|target)$/i.test(key));
+    failResponse("unexpected shape", hasPath ? "invalid_proposal_path" : "invalid_proposal_format");
+  }
   return value as { source: unknown; test: unknown };
 }
 

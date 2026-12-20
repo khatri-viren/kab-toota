@@ -50,6 +50,7 @@ const artifact = z.strictObject({ ref: id, sha256: digest });
 const attempt = z.int().min(1).max(2);
 export const RepairFailureCode = z.enum([
   "invalid_proposal_format",
+  "invalid_proposal_path",
   "invalid_proposal_size",
   "invalid_proposal_edit_count",
   "invalid_proposal_edit_shape",
