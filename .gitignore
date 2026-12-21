@@ -24,6 +24,13 @@ coverage/
 !/runs/rehearsals/
 !/runs/overnight-threejs-deep-01/
 !/runs/mixed-20261221-01/
+!/runs/overnight-live-recovery-01/
+!/runs/overnight-mustache-repair-04/
+!/runs/overnight-mustache-cert-01/
+!/runs/prep20-existing-diagnoses-01/
+!/runs/prep20-mustache-diagnosis-02/
+!/runs/prep20-mustache-verified-01/
+!/runs/prep20-mustache-verified-02/
 /reports/*
 *.log
 
