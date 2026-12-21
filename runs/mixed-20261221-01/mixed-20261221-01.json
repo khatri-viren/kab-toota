@@ -1,0 +1,2201 @@
+{
+  "schemaVersion": 1,
+  "runId": "mixed-20261221-01",
+  "executionSha": "0f62da56955779c784728cab9561a0c5f675861d",
+  "synthetic": false,
+  "start": "2026-12-21T07:20:21.620Z",
+  "end": "2026-12-21T09:35:07.443Z",
+  "elapsedMs": 8085823,
+  "costMicros": null,
+  "interruptions": 0,
+  "totals": {
+    "cases": 6,
+    "ready": 0
+  },
+  "cases": [
+    {
+      "caseId": "mustache-indented-partial-lambda",
+      "verdict": "identified",
+      "decision": "unverified",
+      "evidenceRefs": [
+        "f2bc815c872ee7f1dbfd75160ee7ae3f47c6bc62dac87dd43ebcb79f4b94cb74",
+        "07f88f23d449fc0f3ab05779a96dbcace93731a3f1adf0306006cc32884e7f99",
+        "be577fe8e052cf7e43977bca42e9dc764da958ab091c48683d8d3260130d62a3",
+        "c5e068201843ac08c44b5d1f0abd3fd143ccb52962a65ec9f4d8107eae3b6bdf",
+        "878e7139e5e5e92dc14b45d8143df9b1359853fca33f0fd6ff8a6b740ef386fc",
+        "b1256e215342fde333cb6d53cf046000c9ad784fc8ff598e888934eb6ca4a050",
+        "25765ef0ee8921e126cbec9fdd41dea53f54d1e0dacc2b9c6683c98eeb4e7b07",
+        "3a0ac9a7668370d28b4fc5fedc70a572d2f2c06972eb2be840941e11a34eb16d",
+        "f6bb1d38458181ecc6f891e7655b72a1f0c7ade5b4ff667ba5c07d3ea2e9c0ec",
+        "a7ac952b7bbf436c072d3432cf7c2b07caf469ff6f59d2dc4e15d6077ad0bd84",
+        "77441ced7f8c16c84f83d33d89ac56e702db656c22bda0cdfd0ad27f73bfb653",
+        "b44a0829bc8b5f7c7fece3a946c4cbb72bcb1c70f10ea91fc4fc371b96430388",
+        "285c98ebccb99ad0e46c9440ca8332ed3cc1b323be995ee18f0a12e6728aff4e",
+        "a308734b03fbd63e013f667f5628b3ec4c670970e318e5c223b0cc60c4a73002",
+        "db6c475bd14d4b0df17ae59edd346f3db7e7e3962560447ab64a3fc32218271c",
+        "c902400a3b676e63d04034afcc962c96a3b00032c28236dc8e4e6be5926cd324",
+        "4c26e2073f32393cea0de51ed4113ba5e39cfa05ff8e5be35ed60213b902b040",
+        "7d55e8990db9562596b99c4f07e547d33198764aa5f769b69448ede65c1b83c0",
+        "018af1b702301f36788862ba72cd0d7991967090d235e7c8f7ad81baf50e3a23",
+        "88b4047626bdda41312ca54e27b44b957678c32c27f74b2cede41f1f41344e1d",
+        "630175e6dd877d55225200f454ccda64901227a81b503038b1a6dd1575eb1203",
+        "09eab9b8d9bb86f355b215f116fe9713d56d796eefa10b155f628717a0241094",
+        "5724785e45dd56bd2307866c583eaf796fd8f8166ccacab37fdce947c3c66a6a",
+        "55d4d100da8b9653d2862c4231536458d94ccb2444ed5e6e010c7040a6289240",
+        "test-a1-36102a5865575005",
+        "impl-a1-4a724237dd1fa763",
+        "21bce6d1125e51f52247b0a2fff9e390efa71d0a6df0a7fe709625a9ccc5c2ce",
+        "e03750374fbebce2462ed6cf90049d5495d79a0ac85ccc9bba858dfa399fda5d",
+        "737a8f28c6e6f2dd79830a93e22710f03a9a004c49caa613010d307a0d8121ff",
+        "3661d44d30b9053e4a74f004b7bba6bba284114373769e9b790d1f83276f9de2",
+        "da3a7f64d0a60fddb08fdf4aacfb19d57ca46aa1d7461f506b6f527b073fa97b",
+        "51b49376e00e46a5e309bd78bd772cb363f370d1a006bfe5158f2dc0c9a93f14",
+        "fc9455e66556cfaf0e9ea8dc0a2a5e0f4b610fa4cafc4c203fc68c469391a9cd",
+        "25c9de81aa1d123beea2e366ee484435a23d94d124cbd110c00b2346531014b8",
+        "060d528fae01c9ca00188b94e3b3c3b52cf378c929b0050da17756994cc60dee",
+        "bf657ee96b4f899a893a49c9770761b33265fcd4e6f1b7c47beb4c6be2db82e5"
+      ],
+      "risks": [
+        "No matching target analysis.",
+        "usage_unresolved"
+      ],
+      "nextAction": "Obtain missing test or target analysis evidence before review.",
+      "evidence": {
+        "good": "17510f07d12ed3fb09866fec8226cf34cff90339",
+        "bad": "6c3608bfb9fa74684cd9e22f5bb4c097f87484ef",
+        "culprit": "cadf571488967f7bdd8f22fd28037f855bfe9f41",
+        "parent": "1a244cbbd909a9d2c78f9f1a429e2f462c938fea",
+        "candidates": [
+          "cadf571488967f7bdd8f22fd28037f855bfe9f41"
+        ],
+        "probes": [
+          {
+            "commit": "17510f07d12ed3fb09866fec8226cf34cff90339",
+            "result": "good"
+          },
+          {
+            "commit": "17510f07d12ed3fb09866fec8226cf34cff90339",
+            "result": "good"
+          },
+          {
+            "commit": "6c3608bfb9fa74684cd9e22f5bb4c097f87484ef",
+            "result": "bad"
+          },
+          {
+            "commit": "6c3608bfb9fa74684cd9e22f5bb4c097f87484ef",
+            "result": "bad"
+          },
+          {
+            "commit": "11ac71ae426e76a844cdebc1e162f9788e1a680e",
+            "result": "good"
+          },
+          {
+            "commit": "cadf571488967f7bdd8f22fd28037f855bfe9f41",
+            "result": "bad"
+          },
+          {
+            "commit": "d0290c4c7c562c0c498bc5b73c3f180cc83e95bd",
+            "result": "good"
+          },
+          {
+            "commit": "1a244cbbd909a9d2c78f9f1a429e2f462c938fea",
+            "result": "good"
+          },
+          {
+            "commit": "cadf571488967f7bdd8f22fd28037f855bfe9f41",
+            "result": "bad"
+          },
+          {
+            "commit": "1a244cbbd909a9d2c78f9f1a429e2f462c938fea",
+            "result": "good"
+          },
+          {
+            "commit": "1c4187ab31396c1c1695fb957651e315b6a41873",
+            "result": "bad"
+          },
+          {
+            "commit": "fc8eb5dfe627dab8aba0677a59b3a24d8c6133ea",
+            "result": "bad"
+          }
+        ],
+        "investigationMs": 6634,
+        "patch": {
+          "attempt": 1,
+          "test": {
+            "ref": "test-a1-36102a5865575005",
+            "sha256": "36102a58655750055693231bebd7320627c3775305679a7d3add9fa718b6eb12"
+          },
+          "implementation": {
+            "ref": "impl-a1-4a724237dd1fa763",
+            "sha256": "4a724237dd1fa7635b66da64fff4036aa56f57c03abad9ab47f0f3fe325a9ced"
+          }
+        },
+        "checks": {
+          "baseline": "pass",
+          "before": "fail",
+          "after": "pass",
+          "repro": "pass",
+          "suite": "pass"
+        },
+        "scan": null
+      }
+    },
+    {
+      "caseId": "threejs-linesegment-raycast-index",
+      "verdict": "identified",
+      "decision": "not_attempted",
+      "evidenceRefs": [
+        "1c05e6c403c4d50c606d80075e0977ac0ce117dfcd42806162e56e6370a2111a",
+        "8116fb2c0fae6192fb0c6f55ec59139d6e862f26a328e91527b9af1cc331612a",
+        "2a61377e481701aa59bb78298151559697b9a3b8a14ed9407352727c6df75ec5",
+        "1595d362e18e3b3adcaacaf01760eda3b90c8bff990ffdd76f57a7edc583829a",
+        "8a8adf0b68a559ee500f6c35f148bbad6ed50439ebe39af91d88e64db0320fea",
+        "70384286e8ac20f1ecf115f433873e714147905e961bd2a13c7083ff016165d3",
+        "76dded151af3212a0c0b35283e5eb23f70a002d65ab58401eef19237c846fd8a",
+        "4490f9125a813d8a5849abd1467d4abac257c93c29d36130fae221946b236bec",
+        "b6e5dd862777ca89f6939bec46969d3fc5993663672987a53a9615abe1fdd7ac",
+        "46497869f1bba2a4ebf6c2572cf27abf29b95e7bd01f60c063f07ee1fda77fe4",
+        "ec7a7a4beb5f99f88eeea978ded7c7b057da2ae24f347b8b44a2fa4586a38c93",
+        "5744d138dba13cbb7c08221955fe361a46c2f74c409b1043601e9d82ca81584f",
+        "200287825680948190ed95101da438bfd0c8e99652c3a49629eff2739f2754c1",
+        "f00478f9e9ae63f4d84a205be123daee08686e1281b6566bf61f5f6b693dbd90",
+        "9850672aa06916a172bab58fd7ddbc8f6329ea6a94e5396ca505ca8247d3d74e",
+        "1184301266f635aea50ee5e1660787e0871549f895d00a0ec6029a18a8e1fb44",
+        "80ae8824db054c75e9520ffd6cfbcade75417a048a2cd371d5edc5337a1ceb4f",
+        "cd98c610e4688bd2b40d8ce34728bee9ab7267aae93ee8886feacec01db01402",
+        "81e04ebaf6d018311692544df26061aba1b404299fd84ad39ae4c218a11987e9",
+        "602fe37d8b7c45f3c110530ec3392adb8bde2fab966c94d603c9889d896b69c4",
+        "a0532fd2b24bade5e7dc1c5cd36a381557929b2d358759223e907f08b38e0067",
+        "49886819d140f3fd7ff8090b2400790634dc53ecc811f4bce98bb025cc036c7d",
+        "80d25f4b96c49a8b5b58588dbe5a6a3417937f6661dd84cd4b31eba8efa1d096",
+        "c11c66818629f31d0906a6a0f26b917dbfadf39fbb85cdd6864b99fbd1157cfe",
+        "a50f9e0c37e015a5bdcddd0ba0d6bc53c10c6dc51c7f0e3622017ef14866eeba",
+        "690421014faac09f04d5dcee3d171547a8413a98dbc869a3065e81dcdbac92ab",
+        "6f370513bce0ea94618b0cc09928ccc8a8a2b5e6256d4a70600bd108872ce2f5",
+        "6089a904039abcd5130d1d70fc89c37a35b567167a1d900025477e8e6734ba13",
+        "8d75335e2b98d503c5e83fb44ad44446c85fdf7188c6e9c3c1b9715029855ab0",
+        "5e9cd22c927b1a1b8e10ee8fe021d599e8de7e050e4eb819b8bb85ca4aa0243b",
+        "4f733a41d7f7475d708e2b56b3c0ae6cce2e82ff007307ee6718fbb1b160e75c",
+        "a09d1bb6454d3a5f161d7c0e646acd290201b827ba410337b2bb8669e7a3ce61",
+        "efa78bfb1ac5fcbe555c51eedfb6a45b5bc0d060795991c47dd2c26a650421d8",
+        "7d84b4d9f5c8ea26925c37d70ae292d662b47d20f6cb689083b66dc53a39b914",
+        "2befcaeb6ee6b06cbeed6eb460f94b1df3c7975f01559f47a97fb6e68840cc10",
+        "a3f9a698fa303048a78480b2b0a088dd94a73ffaa232cb59bf39f6277677652e",
+        "b028d89e2eb2cfc42a77113d029221368c5fff42a30101d7b6a27c0b24379e26",
+        "a002ce8e87a9e164dc86f38030507a594bd83faf1604b021e30e8ce693b91211",
+        "1a5c72f99f0426e546f872d2b6fe02206ca2e629114d056d9187a535a629665b",
+        "b349266cec4c194ed729187f90e3615c5642b2a5bb27aa61bc37d5768287f5ac",
+        "9fd5d1f2bb803439d78eccdafff9489f45af25ed67ae42185713fa7b2344d574",
+        "a9ed910847438c208550258545b7a77bf1314087f52a78c901be36a2b763f04d",
+        "eb30d8e03e5b94e65f1409f6a4b584c65f211f4f8f38f6eeeac715f8a24ccaf5",
+        "9c39aba1bcf4ba3a203164d22b71d63f4e674a715f4923b8591580a45d954563",
+        "dc68ad19b40785b32204d52c8fffec5efe0a3bebfab633d33d7f6eba0380937c",
+        "91d289aa6f8c16f7447886d0700a43b45a1d59d15d8b667f82c5eb39211f5857",
+        "f5caf50a4bf5186e8a72e74bbb277852ca728e331bfad5f7c2c01425f5ad0688",
+        "547d6c9d1eef7fe5ceaa3443747087992419f01b7dedb9897105732d325f9acb",
+        "6167df469c2fc6654e6d8af601a8a8a10673d2e67aa81e74cf35351bacc283d6",
+        "8697ad6b5381ab3af44baa397b7fb42e89793cb81e3c722a51433ca2708312fc",
+        "125d94ea3cca081a95a745aa00f66f3472d7f48a82c2cded268f6890d26f0dee",
+        "407e12791711a3dd369e04b8cddac87df0b79b65f6a29a76e6069c1223fc42bb",
+        "eeb19260a6ea5cd61d13bc4f3eee8af23893ea51ff815bc12c1316f802182530",
+        "bb45af095c442e1f996a52cdfd0542ef64d99552e037ddadf30e7012f9e13db9",
+        "16338b363d9cae0767fb1660f4e6d5032e6aacc1f7693b56bfda4429fe844e34",
+        "01a7a0607f41f5f42a8caf933d244e1903a4f22f9453fd1c2164a9ea2a2c1858",
+        "73d8826295c66026dc6a5890675bd01a1e05e7ea366125bd47cc3d7f6e7b4432",
+        "66c332412ec9cbbcc0efb94337f7ed33bfc709f967eca5999411bce10840796f",
+        "4b4095d0f4c87b2e01754cdd72eb4878711c0d68446e68c1572af4bb40f6da78",
+        "779e51eda84d328a8a08844b4fdacdd03dd04c9c5f20ec8e18d65c01251903f7",
+        "1b35fde0748402f36a0f19934eabdb00a29a550bd70d6d15059eddb666d3aea6",
+        "6d8ce5ac0baee57d5ef0563a48be3b4f1dd5e77623fb8e8eb9f1be0103f3726a",
+        "197b9b1b5333ac6c167bb300e0f8a5a6e4ae094e3092c70d56e1c34adbca91eb",
+        "43d2e698d98aa0e65a6d294a80ddfc7aab45170c79c8c54db2ffc85edd4adccb",
+        "b27782cda7a86d5e09776e938b036c9011eea786ba0b52a6a3586befe3a4589d",
+        "5d35c2d31f5f636c269a7f7a28bd1c885df6ec3de0e923bdb4637fdf7d51bd69",
+        "b71c3a648d3e3dbcbbe1016dd15cc7166b6bad455711b1a44c2191da69f2625c",
+        "6862e68386bb0c7bd7bd9e5b1b9f2ba2c85bfd87dc0d36356ad610663d885fee",
+        "ca643e766144eebf4817aca099714fad4005b0164f6857ab953cdc99c479ce88",
+        "646c9a52f4d53c569510a7ef92200f35a7004522c1e46dc7cd0a70cef20b38b6",
+        "24bf17ffae0bb26da489c1a63c329934879d91d6131813d56dd0cb5b01d1a665",
+        "6f22471676439c49cab6754e4bbfc526337876eb9c8e149017f7add46cf4ec9e",
+        "82b5c9216c591002a4820486d573fb5ab858a7656d8135b0aca6cf97cc3b88e7",
+        "558bea532a8397223128a0f865cd4f3d29bdd877e1df771d863ef11451cd97bc",
+        "6d1ada2cb062e82e90de1dc27ff4123f4ba37ada0e6a96e8c77e4b48c68136c6",
+        "9b4b5f9b0ca42f9afa6ddfbbd74636109bd79c4212ef89677c5ca528254c3b92",
+        "dedc754d9d1f70e8cf8e077e917c363ba3e8ee625e31684a01284073d94de509",
+        "907a3bc1dbee5d6a83472d4197129600b5074374ba60b003061d1c499b4c9f83",
+        "3cfd444a451434ab268ce75f58a97b65978ad2f609cdaae63464f2d37bc98def",
+        "1e01f1d2e388238279954eaa48386137308cbcca44d8f9f3c014dd718c99ed3d",
+        "a1ea287e9a0b4ccbc304565a94dc39a930c8d60358db4fb5664894d272ad0c27",
+        "8f8f173aa9e0d432ad211a003343fc6a94d759c9af6d0c4312d9ce46af0d0853",
+        "a6dc5e83ac8fcb049420e9290cbefd774214b81b00ec3c67094b699669637d6b",
+        "95b36a2835bb45c9c0c9d2669e43275819b793b4caf4d492095f42a040429497",
+        "1678cae5d4b58719ec72a4fc8ae5d55e291d532d16a5f3bfe2b07c9e93c8ac81",
+        "e0cc2dd3eea6858112dd328445c1056fff95d740990b5965f272fb14bfef90fe",
+        "fae8086e3122b653819061e92d04e2eb8873da7019a742c73cf31c72ab4b5e74",
+        "f05eda9fce186bc265e531bb4e86b3eed1967c90b51a70a649760c603a6a151d",
+        "7d419c9d75e01566a229a5e196351a152aa059074f9a3f881697751066f66305",
+        "0ead649d86b3e55b265d0e5aeec68c118d65c9cdcf622ba4bd107e80ea1f643f",
+        "ae3e2c952828b2dc178674ede660558d7877a1da8ab59da7a01708c5066d8d02",
+        "9038f9b6c54052d4f9963a225eeccc3c3260771388022349f3a254aec3113146",
+        "288e9ebcd04c648bd6fa8b09a265b476e74eab5541f6d15bd6947019d0dfdbda",
+        "822873ab04907a96d67b5db9cfe0434894d7bbff72ae3c90ab6666f3ed59b059",
+        "4559a352ea1e3665867a5fb4fe7c3f8e16de53880b2411c5dfa17e099413a510",
+        "d5da217c274a5e04088146f02e76fe4cd0df53f1ef5b5d52e9556fc8c6837528",
+        "1756d92aa22cf682a3e6ac54b1470a3522bcb820074dbd3d98668307393048af",
+        "81452daf2d57cf15a1bd79b3d82d4135beefff7d6cfc32a6ac6ff70ea372c376",
+        "bc0a345e84ac32500fd51c1515e33566c6fd4fd2632b291f3580adec82122409",
+        "88f9617f39f819b3dabecbbd2d8dc892d3981a18fd4085a1bc6fa30170066ab2",
+        "cf65fd846e67a61644320e1af0270b2e1514cdf47364762d454e7d506ca508e2",
+        "fdd1a583bf9a62d4e047a840e785a2f9d5eda7cb97dbe1f4105ea1eca9a69958",
+        "22e1a1a9fa2e9b5c62556e7ee2d85eef5603c531b6df3f7818c039193c6fad0b",
+        "e11eaaf0781abb68d211e685b177aa28aa33697b1bd4214a9702c2a0462e3623",
+        "70b651d349e9d84a6f56970be65b43a142274c3cd8eca18282265e02f34d10c7",
+        "de63963a5e71eff944d52408e6b9b7ca7d2a298b4663d9916d30f4718aa9b82b",
+        "715a18f9e887b967e1e9181b968c3e100b77aaa28e227a95a2895017b8a3c5b3",
+        "a75511dbf2236cc0e1f158b5fe7ae2303b69e24a9117a7881a5b1edbc383bb34",
+        "eed58de99ac8ca638bd90aa7ec34b03a10e70cba1cbfd6a977ccef4033acb6cf",
+        "51bd91b6f5d631d0fc8feef6aed30587ee08e08d9f3e738b92cb23ca6916cfc0",
+        "12c9a0f05613ba9c31498c6801f96335d3fef577dd2f00c1a14b4083cc4fa900",
+        "784532ea68a5c928c785af70d78dc65ffd0964590832dfed21457af4ece57ff7",
+        "07cc22138796d47d048047634bcf900176a82005a30740d90a8631a349ebd66d",
+        "2b9916dd54e828eace239be186ec02316979175b52cb1914ebe4da3ccb9effff",
+        "867c11abc58b48a84502481f0bc74eb64a670d372fbf5b7c2d8b2e24d44064c9",
+        "f78bdc0a6ed6a3162a5f6b272b00548e0d723449a2cc381e474399c202808f94",
+        "34740f1185c90a3a1e9e4ca55685bba567e8d1aac75d8bc4874e1745c0eb9dd2",
+        "a8aa563cae638d05f046687b91afa662041344134175d31135231c3836eb6e33",
+        "78240127cea46363679129051d677da3cdf04d4cbae2da2bfeb8695c15ab402c",
+        "8f59dc2e2f2439bbe55e48345a6c808c4cdff89945e18f9ee484447c5ef48743",
+        "684370f9b3f3ef52da527a537ea2bead48886efc36e63a6db939a909cbdc0a3d",
+        "4f10312f76498d4f0506aad2b211fd8b939a87e06bc187c56c34beaa15008c2c",
+        "d9cbad2430a6a20b18a6e7e74cf634ba89fbf655df4b5d4448186d3c5ebff1c2",
+        "b25d44cf699d3e4311432effa7f7d949e901ec41e43212b57e94ca0a73d29633",
+        "9d7f7997dc92b50916251251cba9b7781073d7d422e154db62e6b2769a2532ab",
+        "c9be9ab172d267dbafab5b13062faf5b5a65496b9db7d546b53ac24d91c5e832",
+        "6e42710e1e381930e049102b2987e18e8e195e04133883d9d93fcc4397be41f5",
+        "179bcb95215f787c828a12f758749d07f669f968e623b09761f191344cec0349",
+        "bf0de18b8555e86296a9ca2c25bca4d3b39f4a673ed1e3904eb26e56465dd6ad",
+        "90ec78f29293f72976d5f6eec11b46d455e1cfacb8ba9693114e13ccec26ba48",
+        "9f7815a60219a233426d0dc6a7555ad5aacd9e04a896e2f8c465edd7b786c93e",
+        "17b7be9e598538ce1b614918cf0e95291f8609f2e572de305a59eda452ae9511",
+        "d52d3c4f0fc196314787282dfab02e12d1f5b6302a8d258cf132b6e165330691",
+        "36dd54e3cb0dfb6501070dbdc225fe9bf031f2710c63168116d3b56771bc83b3",
+        "da3b79d9d01b594caf8358f739469e8198948939ee03c182bcf794c1c43afc01",
+        "e03fb7299ec0f62aef3ccaa6cf3f793867df9885b5672879216b0eeee37c2411",
+        "49bccef68ac6db863b9eae6cb5c91003fc088583eeb68a1583388adeea9e32f8",
+        "639f84d1eafeba6215300d774ed005a6e6b94390ed4483b974c4040bb51fddde",
+        "38a2fbaf929e183b769e134d049d13839911847509406af4260d7a9a332942d3",
+        "b9b84bd59e6aee66078a78256878c1a3d4f4a954921c03073a0982b09b07d410",
+        "5ce76b6cb1dff6e289cf3a03d4dfff17fa0ef0c9a790dc0a8982191c83fd37fe",
+        "8b451f72f8bb92bbb71a7dc2009044b554bfcd99030877a38e465dc2995447e7",
+        "9879ced92cb19333fb35bee9232c06da3ad484fff0531421dcfbf2483ea8a48e",
+        "ea1eaf2e181a71a718630c5b4bcd189e9ec181abf00b72a5afe16009b4ec027d",
+        "4ae02125b5f402b43f3bf8f8a244afb44432ed28740233167926314d7ed4dcc0",
+        "dae6e06b6cc4b7e7691f3c59f814654cf85e042afcd4d78ac04ed9c91e70b18f",
+        "f02edb513b34b74746222b17dd5780f94d435c809b59d48db9daaf990e165a47",
+        "7f097a08f9bdfe4002d6b0056d79e953c8ce56a29d5c849a0360f4fa10766811",
+        "879981f4c63202ab26dbd6ab4ec69ee567396fb4da3c7c451bfab8218548b13f",
+        "e319c1c29f7c3837e3b44fd79476c3ca5111618d77dd1a25bac6377e12eff971",
+        "5142c3360c3b2483bf1842936d6efeed042ba9831ccbed8fcc44a3f23137c1e6",
+        "6a5d448101e7806f59e4ab9be627915244ede761456e4c9b192a74aebfcbaf04",
+        "9c74b08d8dc599b51834d77be44b4ec2f459084f3b77684110127b091622d8f8",
+        "86a9f2b9f0197feb597ba9620d5a04876410124e19592777585d2f6d0f91f6cb",
+        "9e6ed11a7232c84494eb0792def7d1e1b65b09dbfbca3d0287c94d52d94290c2",
+        "630bb9ecd09324dee545f65149da49df93339ecc73a51a71a3c1b3d39a1e6b86",
+        "2dbf2ebeb1b3ef9f1c56b0e3f3d371358f28ea5c0370e883aab218e5173013a6",
+        "8e9cddf97d515c28aef669a4db4050fb9cae6515015bd3047b531c8aee138638",
+        "cd851e4e8e84045ded6616548b9acfc232dd6bfe57bfee2c2d61ded3030b25c0",
+        "3ff02407762329c89ba3f36bbf27f67b52bf9269572238c0ce79f7efa656221a",
+        "005343212a281372c999558f1cbe7cac5d9a820e88d4bb5a3f15fc3300aa716a",
+        "7c67bf3e2a2e0c0fe30e6093c3bd0dbd9ed18f6df626ecd1acf8740ca2e400c0",
+        "db9d02cadce0646ba694194d4ad2d9f64e7011a23d91ec38008e3b393c338211",
+        "6cd8bdc58f667523d0c24bcd13074192642b5ef9c5b940e34378443cfffec41d",
+        "d4250bb13258c9f3b29a06ea1b1f87d5e690b3955f200fb915b5d4427b43049f",
+        "19dacdbca8df2bb16249ecfa3f29824e8d5f7b4d9d7a11d05d09aa70ff8eed14",
+        "956401443d7298319c56796d4c28a272543db0c7876e7d5e810d1b81bedade5e",
+        "625b75fef37df814bad850661e3f8b56ff7f878983b4a99e1aad7c20857b9efd",
+        "ad0d7a11c63d64b2b8cc9658600447d9891edb5efeca0d65e944c72206763105",
+        "03ef3c2be1a5c1b3de837bf8a0dfed27d05dcc0c65300d0c3b8b8f6e1a77152e",
+        "a5c1f09394aeeb428e2af5a5c6045ea793f27182e00be050d20eaf99e2f2e331",
+        "6e0599101c4f73f587e0134894ca5a262528ab93ddce6dc2e7242e995dde9e29",
+        "9352cdf7d592b2ac610188e6be3011c638b3dfd678048d9e13b0bbe4e94ee9c3",
+        "8c0a6dd64f93347187e21c1f190bc340799fa5b21bb1fbeacce5229420d4c7bd",
+        "1553ab06c5ed6e6a7a98a840ebbf55328c58b55ca5e930c1e8db03be707d3a65",
+        "ade5c5801d8bd1a153adb965499a46b07bd2382a917becb30a99409db8d0b725",
+        "de9f818cad2bc651bc009335cb1e9653c5b3ec4b7b81c243fa2180641fbf6c18",
+        "305a4df1ce00cfdeabee428ee54828c81a9b00731ebbfec3fd6a0eccd7869ddb",
+        "5a73e966eaa8270a556d7f8b5a13cdb2d1211f269dbc9ffae7649b06f963db85",
+        "f518fd4222483416381e7476b2ef3d911c21b226210b6c98eba5a5faa0f6f98d",
+        "446944614d8f6b499ca12efe1b7c6601fde395e0699e575ff48703962c735811",
+        "3a0aa69b1e8f35cdde1a62cb34b92de17835a4acf94c44d700c6dc9c79d2a7be",
+        "3614d28e67e4ef48e7902565d8eec5d803a5b5acce63cf54176e2eca2fd7f7a1",
+        "ba84f7904727fdc9b2df21fdd6adc31f700c34ef1612b3a89e4caff5c67bb310",
+        "6972f04cc0dbf244b3df756fa2bd2078efdbbc84535028288949f713175a1f0f",
+        "423a1f580badc12bf228d9e90fca3b555957b719c674e20d389b991a9a89b01f",
+        "1b261567582fa09233a4e29d5780c0ec3a5abc21f4a1ee77905897af9168ca71",
+        "c0bce366441180aa45b5543145286c59fe274c76a0ecb25974ace3cd52c056ee",
+        "a301d1f0a26ff3abfdc09e4ad14502a274b212d69b5ffa48f1305f6ccc55e28f",
+        "0372b70c8a93c4057305968e5376a17a312756ac340071c26e78799b3cb8d713",
+        "118da4bc2d65b3a0b79b6f16bf91eced9a027cc3a74a129bff0619f2452f14c7",
+        "c4a3b832234d08ea3dd597c6bca964241015b06d59c5794b501fd41e7b80ccb2",
+        "319babea8ab501db3907f927a3645b5a8360ad66f5bc3445b8011d539afefbb2",
+        "e7f2a9c1bd69600c255a3af8f17921b803efdd65509bc2cd112b6ea5a317b43f",
+        "bdc01467ad7f9938034436acf1492c891f87f2fee971c0bbd72936d09efc6598",
+        "d78194bfd4b52e5c5bb28bf0e9d28f9aae4a9a8552884cd87e3754467375d37e",
+        "f3980fc0e31ce7456a4bec5a8278d6a92bc5d1b9308d79514e2158b17bf0790f",
+        "2ad14af2375ab6a4989ed5ea738dc7179580b8eb5c8a592e87329d39c86b55fc",
+        "77ec1bf2cde83852766e730b4086d6be08aca4c5f87a76163dffa12cf831454e",
+        "fb77f448972f24f589ea12b6617454933a00943844ef86d67f9c54cb321372a3",
+        "b14c2771931977d88496ec4f097becce62e49d39714096654035341824714dfb",
+        "c4a924ddbfcb36e297e4090b8a30a40e97bf62d89c9616d48f7d29afed9e73ac",
+        "87d0b4ebc88bae32180f95820eb8eaf912eaf4f7856e37f40f6dd48386085ed6",
+        "6cbafdcea2c3a24e47c5af5d0b534ed3e1e8e67982e82166a83dde97325827e4",
+        "fbe33a3fb95625ddcd6b0f2a7a229b112401fa8240721a64055d3dced7c26538",
+        "c99c449b42d8052a3b766b160f401d91ac6b59dcafb2ff1e3dd6a4f64061783d",
+        "45473a840ae6d2ebd9c901c67ed99dff2be6f08709f05d154a0870ea9a61ce88",
+        "bd3cd2d261380e03993a56d8a02453fe9b221432c99c37f232414c4ea1773deb",
+        "acf64f1c92e7410b22100bf5eee73c8b5a44e74832167eae538fbe1850378544",
+        "8b208737656901750e226088167700d2ead5edf29b5475a706b988892f2405f5",
+        "21c1461ccf2cb4ce223a795d179940f52abcef22ed5b11625567ae331b4da81b",
+        "94fcc4c68b5abbc9e3a1e17830a1f24f6756151943097251611767c52a81f631",
+        "7b694cc333ad4784b149bdbd125e828017f6d76d753b492d5a5d6564410ee0a1",
+        "338c96dd08e21226d7fd39aa89c9a0af2d7809e82203e05fdf7243c625f2bb5e",
+        "4a54533cbbf99aa322826e58f3f942bcd59d4a9b1145df819b927b00c2fd8cfa",
+        "21e57214cffc94597d34629cc35acfc7c1b21ba17d4dc681a42589a12e93fbf2",
+        "19fa57b3dee70b37b8d73c6b44e07d14098c0ea56bbc99c9751d384d87bc3215",
+        "3e17c0312c42103dabc222bf881306aae0553d8f52049bdf98c2be85efc3c79c",
+        "1782688d7009bd5809e0d39c7d58fe3a19325d297087319a94508c39087eeed0",
+        "ffc4a63677ae444a957a869a0ab9516f2112a35be0be4ab8dadd5379ad6ebc07",
+        "84bbb153fb9dfd97bfebf280a47f00d886830bb13846d9b1110f6d95109a9e35",
+        "10fa324bfbbdd74174b47f43e12198ed6d63eebf507f0ee241f58fd90ddf866c",
+        "4bc8fbd501a57480b5c497f9fd26f56ba48ebea7e106c32de3bd3f83c35fab9a",
+        "6f598ea1832ebccb7ffdaa5ae108c7f64746556270135f516cfab24ff62e797b",
+        "c6840ef830be690d01cdab7877bd69b87332e223c8ad2bed8fc818eb5755bd39",
+        "af9597f8a09b1f3ad4c1790bf99670b74a6f2cdfd23e3e9f11b6f956d620a00e",
+        "015dd961aaea1c9e03015a2677866cd80aeb09f6dee557806880625c80ecb573",
+        "f47fd1b009749b2e3799eb56c1c521b270fcb1c23e72e92d6d34b497f591a50d",
+        "325f2134034d05d613d7c07e57093830e3ac56b71a683f149397ea6f474d3249",
+        "b97030c3918e489c604b6cc29f95c12856277a2b17ed4dd6f3b32ef4a4d1e6a3",
+        "1bc5f77492e7c42bf954319e4e2a71f3e11d3b79be434ce5516fea586e6fd6af",
+        "7f83b0dd7233dbae9017ae5dfb91c905adfdd27671f09f908a60c372ac44af2c",
+        "8de614d596c1dc3b54557b188b4873fde296374257cb4f378c3f40f121d96f52",
+        "2b2507136b569740657b654e1cccf68c0e84822e898d71b0b6c17a97ff6c8251",
+        "44e76b8480ce00a1ce40148f28c9410a7a573a07daae447a0b83360fc2d211b0",
+        "b15bd8442f86e153dacd54d012182221b2d563746aea94b1b5c73373ec26156d",
+        "7bea6a5a80dea8699dedfe7f7230f0aed24fa72e6cb31905e950775ca6621d89",
+        "9af203bee8f9c1d8c63aa1021a0d5bce4de4bc4d6f514168a9d241bc90c2de58",
+        "75c94799cbd15a585e97712e45a88a38c3202762d7c622b9265a11ec5c082d97"
+      ],
+      "risks": [
+        "Deep investigation stopped at its time budget.",
+        "History coverage is partial: 116 of 143 revisions tested, 27 untested.",
+        "3 revisions could not be judged (skipped or errored).",
+        "invalid_repair_input"
+      ],
+      "nextAction": "Diagnosis only: the regression boundary is identified, but no repair or verification was completed, so there is no reviewable patch. Generate a repair and run verification next.",
+      "evidence": {
+        "good": "2ff77e4b335e31c108aac839a07401664998c730",
+        "bad": "a2e9ee8204b67f9dca79f48cf620a34a05aa8126",
+        "culprit": "<redacted-culprit>",
+        "parent": "<redacted-parent>",
+        "candidates": [
+          "<redacted-culprit>"
+        ],
+        "probes": [
+          {
+            "commit": "2ff77e4b335e31c108aac839a07401664998c730",
+            "result": "good"
+          },
+          {
+            "commit": "2ff77e4b335e31c108aac839a07401664998c730",
+            "result": "good"
+          },
+          {
+            "commit": "a2e9ee8204b67f9dca79f48cf620a34a05aa8126",
+            "result": "bad"
+          },
+          {
+            "commit": "a2e9ee8204b67f9dca79f48cf620a34a05aa8126",
+            "result": "bad"
+          },
+          {
+            "commit": "18ab4e66ca032dc9f6e6b9a89ac386fde7ac87ba",
+            "result": "good"
+          },
+          {
+            "commit": "d0cc3874d68efd895d131dc81ee3d9883f3eb4fb",
+            "result": "bad"
+          },
+          {
+            "commit": "3ecc744123f04ef65441bc420a9887651077179b",
+            "result": "bad"
+          },
+          {
+            "commit": "60e56fd9557869c64d45b45779ee96648ff7dd73",
+            "result": "good"
+          },
+          {
+            "commit": "0dbbf04964634d5eaaf698c3e3b8bf9c17a2fcbe",
+            "result": "bad"
+          },
+          {
+            "commit": "<redacted-parent>",
+            "result": "good"
+          },
+          {
+            "commit": "<redacted-culprit>",
+            "result": "bad"
+          },
+          {
+            "commit": "<redacted-culprit>",
+            "result": "bad"
+          },
+          {
+            "commit": "<redacted-parent>",
+            "result": "good"
+          },
+          {
+            "commit": "98616257db739e50513437c6913156c17a6d40e4",
+            "result": "good"
+          },
+          {
+            "commit": "d369861653ad25e9da214dc59b65b3799f0422d3",
+            "result": "good"
+          },
+          {
+            "commit": "5493cfa86c57d66c260e8b62655c2bd3d2c98378",
+            "result": "bad"
+          },
+          {
+            "commit": "75b06a18f0708c6db4611f941f12e193b9e477ff",
+            "result": "good"
+          },
+          {
+            "commit": "5917b57550a0fa5a575c6af38a8510ff08af04bb",
+            "result": "good"
+          },
+          {
+            "commit": "2fee1aa5b14129dcd69c8ee314f1adf8ad788121",
+            "result": "good"
+          },
+          {
+            "commit": "fa03a0180c7ee5fb93a0b8bdb874beb02dd320f0",
+            "result": "good"
+          },
+          {
+            "commit": "0ecd4821355f623218e09957a18fc644cb071212",
+            "result": "bad"
+          },
+          {
+            "commit": "0de958e14ba8c0b354439f6a8621f6b16f1f55f4",
+            "result": "bad"
+          },
+          {
+            "commit": "328a460abad70c609d64808db8ad15e1da655ab1",
+            "result": "bad"
+          },
+          {
+            "commit": "ed5e946efe5a4f42489f3d316a1ecc467d681f1d",
+            "result": "good"
+          },
+          {
+            "commit": "1ff0d56b1897d326f061178eb71c767beee99070",
+            "result": "good"
+          },
+          {
+            "commit": "d38e9590debe70e138879bfedbce36fb275ef342",
+            "result": "good"
+          },
+          {
+            "commit": "6024f39b9478a3072a1c468a4967da3b57afb104",
+            "result": "good"
+          },
+          {
+            "commit": "6ca8024b11074c2646624418158616cc998a608e",
+            "result": "good"
+          },
+          {
+            "commit": "bbb6b50660b6b61bee2876b829944dfdbfbf5a53",
+            "result": "good"
+          },
+          {
+            "commit": "7690b5090676101c5c3818eeadbf92f8fa7c60e1",
+            "result": "good"
+          },
+          {
+            "commit": "454ada917e9b11ac99bdc9ac4f937adeb015bd77",
+            "result": "good"
+          },
+          {
+            "commit": "edc383d8cd3e657bd4bc601e937fb4ffc9f57037",
+            "result": "bad"
+          },
+          {
+            "commit": "349c48729f5808c130b67d1500dd7ac1906da803",
+            "result": "bad"
+          },
+          {
+            "commit": "084aa1f3b637dd5a61f69228d3184108168a06e4",
+            "result": "skip",
+            "skipReason": "timeout"
+          },
+          {
+            "commit": "b7b70a8eb055e7624dfc38a05740487cd08c0416",
+            "result": "bad"
+          },
+          {
+            "commit": "0adce30dfd94227d33d95b445a1cd8ec137bd1d8",
+            "result": "bad"
+          },
+          {
+            "commit": "721ad3853a5b65b487ee08e3782b99696b78d389",
+            "result": "bad"
+          },
+          {
+            "commit": "6d188b5d3b79cb18e92f85859dd7fd9ca17cb522",
+            "result": "good"
+          },
+          {
+            "commit": "8c55e3e14f1e82a83a56a09a2705eb77d0ff0535",
+            "result": "good"
+          },
+          {
+            "commit": "cd385372374f5513f5815d693dc264140788e574",
+            "result": "good"
+          },
+          {
+            "commit": "03da0881ec301baceecc78c329c0832c91333c33",
+            "result": "good"
+          },
+          {
+            "commit": "cfa71abfac930f53f77d73593d83a01aebd793a7",
+            "result": "good"
+          },
+          {
+            "commit": "c9576b8412aded8ef0a7deb159c8da617ef4d8b2",
+            "result": "good"
+          },
+          {
+            "commit": "b6ab3c43090b9f0cbb5119bee8e34b2abb136e5b",
+            "result": "good"
+          },
+          {
+            "commit": "83ea7dbc84c7b572e57b16612353ef737d2487a5",
+            "result": "good"
+          },
+          {
+            "commit": "5f02c0a470b2a559129222ca3ddb1068150f72c9",
+            "result": "good"
+          },
+          {
+            "commit": "2ddbc0d56bf2c1c01cc586e4899b1bdddee543b1",
+            "result": "bad"
+          },
+          {
+            "commit": "b8b67f25b4af6abbd8b626adbee83e4d864cd097",
+            "result": "bad"
+          },
+          {
+            "commit": "e462f0e7cd717571d7791110fddd6766b6f2b563",
+            "result": "bad"
+          },
+          {
+            "commit": "31b2f94b0deec375807e4dd2c38bde258437e339",
+            "result": "bad"
+          },
+          {
+            "commit": "c5c42fb7d0af9905f1527c741b898798feb48e8b",
+            "result": "bad"
+          },
+          {
+            "commit": "7c449d803bbdf9f6255d1321f6168711394c6641",
+            "result": "bad"
+          },
+          {
+            "commit": "360c0e9636cb5577e217e235a5a3eaabdb1463ed",
+            "result": "bad"
+          },
+          {
+            "commit": "762448718879039f6fe891a64b803fa9344bafa1",
+            "result": "good"
+          },
+          {
+            "commit": "8f290827a072193a8af1085d60d21dccbaf87c1c",
+            "result": "good"
+          },
+          {
+            "commit": "aaafb4ffe8830932e31aa44003376457265d126a",
+            "result": "good"
+          },
+          {
+            "commit": "49d26cc571eff13d5492fea8dfb40c08880d4e9a",
+            "result": "good"
+          },
+          {
+            "commit": "9870c85f6b456f221e364d4b9e62883ce0011e09",
+            "result": "good"
+          },
+          {
+            "commit": "958eddf941eae644b41df7229a5801737d1a2d7e",
+            "result": "good"
+          },
+          {
+            "commit": "6c4e61db6f7f1f4407a7e22806afefde02ab0e21",
+            "result": "good"
+          },
+          {
+            "commit": "46fb7b1fd5d7177e0a844e58992784415a851fda",
+            "result": "good"
+          },
+          {
+            "commit": "df4fb14945c896fdf628981dde31b31ef7e2e0cc",
+            "result": "good"
+          },
+          {
+            "commit": "361f301cccd17f1c9d6858604cf13700164a22ca",
+            "result": "good"
+          },
+          {
+            "commit": "a686f406b3092aa3217437899a027323db4a1f57",
+            "result": "good"
+          },
+          {
+            "commit": "14f9db73d401cfcc59d84ccb32c67a9e4ff090de",
+            "result": "bad"
+          },
+          {
+            "commit": "812cf86f8e7a74bc1116174f72a245b6a0469af6",
+            "result": "bad"
+          },
+          {
+            "commit": "4d2add2aaf049672f57826f99f24ebdecd2ce4ae",
+            "result": "bad"
+          },
+          {
+            "commit": "4993e3af579a27cec950401b523b6e796eab93ec",
+            "result": "bad"
+          },
+          {
+            "commit": "bf267925f7a96f576f781416624d78876b1ec42f",
+            "result": "bad"
+          },
+          {
+            "commit": "20019c3a43ae91257adcfdd46486bd86269993b2",
+            "result": "bad"
+          },
+          {
+            "commit": "08fbd476f88cf14fd7871998eb2c80863f1a3f7c",
+            "result": "good"
+          },
+          {
+            "commit": "cf5db53401f02de87efa23ad7d27e13a7aad0189",
+            "result": "good"
+          },
+          {
+            "commit": "ab358778f8c2d1846d12c1d3901a6ddc0cd8b704",
+            "result": "good"
+          },
+          {
+            "commit": "066b6f7a178ba6e11f10593256ad75d67bdb1803",
+            "result": "good"
+          },
+          {
+            "commit": "ce756225c802ff24cc27a1f615cc9bf420023ae8",
+            "result": "good"
+          },
+          {
+            "commit": "1455064cb63eb73380e5674e5dfeb00927caa17a",
+            "result": "good"
+          },
+          {
+            "commit": "223ddc86d9f7c850e59678358e59f5a3d7b5007f",
+            "result": "good"
+          },
+          {
+            "commit": "84b7b8839fa8691a743da9cdeaf89b68ace506e1",
+            "result": "bad"
+          },
+          {
+            "commit": "7ce0c40e70da95e24a1308cb2f25217a924ffcaf",
+            "result": "bad"
+          },
+          {
+            "commit": "d1078e756ad773dbc478230c465c1f9e5f6ee574",
+            "result": "bad"
+          },
+          {
+            "commit": "4d6fa0d96f81a1adfc0e9f998d443be1e3e7591d",
+            "result": "bad"
+          },
+          {
+            "commit": "7376a8d2324d66d264a33fb27ca1a4882b25a986",
+            "result": "bad"
+          },
+          {
+            "commit": "f869162873279c2fd22e5a15c1848707b4c332aa",
+            "result": "bad"
+          },
+          {
+            "commit": "b175d49fcabb4b9bb17216bceba8cd07fde5eb9b",
+            "result": "bad"
+          },
+          {
+            "commit": "2f114d96ace9f7397fc8552182fb832c78e76150",
+            "result": "good"
+          },
+          {
+            "commit": "66dbb5c6fff96f87705645961143144ca937da4e",
+            "result": "good"
+          },
+          {
+            "commit": "b7015c89d57e24c5a2d4cdaad34559bc8d5c599a",
+            "result": "good"
+          },
+          {
+            "commit": "478d475337c0cb95d7810fcbd7b93169e38c5fb5",
+            "result": "good"
+          },
+          {
+            "commit": "d4a32981ed18855266a56caf39ab848734db0f0c",
+            "result": "good"
+          },
+          {
+            "commit": "9b5d69776d6345fb2d4144de1f3b188139cf47cd",
+            "result": "good"
+          },
+          {
+            "commit": "0dd43bd6fe4c8a72ed6882cfc5b06a6018cb210c",
+            "result": "good"
+          },
+          {
+            "commit": "7a08fc465642c535dc6758c30248b78bf2bc7b5c",
+            "result": "skip",
+            "skipReason": "timeout"
+          },
+          {
+            "commit": "b31d25c5ab2c0a1c13e48393c7cf3390c85a4bfc",
+            "result": "good"
+          },
+          {
+            "commit": "a7a9996d824f7b4b63cad9abb3dc793cd13a023c",
+            "result": "good"
+          },
+          {
+            "commit": "5e37f12a8391210dea7fd9fd30acc4037c3a2645",
+            "result": "good"
+          },
+          {
+            "commit": "a84ff89421d6e6ad27293f4adcf58c61fd8be8cb",
+            "result": "good"
+          },
+          {
+            "commit": "45fb5900e84c8412e91449b677c7ce2ae5f7e784",
+            "result": "good"
+          },
+          {
+            "commit": "f21c0992f54cb309e8b1d2a5287f44c269fe1d89",
+            "result": "good"
+          },
+          {
+            "commit": "1010c6d557c7b183f91dd2f587cbc207658a0290",
+            "result": "good"
+          },
+          {
+            "commit": "1c8dde5dc9081333fd4801ffe02ee6a523622417",
+            "result": "good"
+          },
+          {
+            "commit": "c3b2fb018a8b4872b64013f36c989dfaba43b9d0",
+            "result": "good"
+          },
+          {
+            "commit": "6421f3a49ebed3d07de781776f47624e6d26e896",
+            "result": "good"
+          },
+          {
+            "commit": "7a87e2231cd91dd4532aa4c049f83adcfd892f72",
+            "result": "good"
+          },
+          {
+            "commit": "388ad57b78e4b9d2cf46c49118dd6805c6e6cf1e",
+            "result": "good"
+          },
+          {
+            "commit": "144e95b5ff6fc821a7e4884af186df2cb521c2e8",
+            "result": "good"
+          },
+          {
+            "commit": "7182185f1d4f17bafc4dc4dc9b3ec5b4a492fa0b",
+            "result": "good"
+          },
+          {
+            "commit": "5e371cc01da255e6c32d108617594fd6bd262acf",
+            "result": "good"
+          },
+          {
+            "commit": "1832e7f67116bdc88c00c3cd71bb872b48540964",
+            "result": "good"
+          },
+          {
+            "commit": "e4b8309095f2323e0698c0f2e1ee8e87240c74b9",
+            "result": "good"
+          },
+          {
+            "commit": "185af480bff185fef4f6f52a3071f4848dc9260c",
+            "result": "good"
+          },
+          {
+            "commit": "645ff11b6e08ea0f845940a4ba13491c40198af2",
+            "result": "good"
+          },
+          {
+            "commit": "142f751466a1ac0b5b7fc190e121c8cbf177c38a",
+            "result": "good"
+          },
+          {
+            "commit": "c8eb9e6213b97c6aff5e3dc2901d95e471244dff",
+            "result": "skip",
+            "skipReason": "timeout"
+          },
+          {
+            "commit": "a3499193e531229004c469a0ba89861b20f3e641",
+            "result": "good"
+          },
+          {
+            "commit": "500f452242b2df2b0af1913625d23bd0b3a00b28",
+            "result": "good"
+          },
+          {
+            "commit": "044236e22c0661ae85eb3c9206d2778b50f1d08c",
+            "result": "good"
+          },
+          {
+            "commit": "a0562966bbfc793587763da8724ca6c1fcc28442",
+            "result": "good"
+          },
+          {
+            "commit": "44556ab610958976f4f90de90faa5b82d419ee47",
+            "result": "good"
+          },
+          {
+            "commit": "19c51aa7e90ed87cc3684e268090acf3895d88f8",
+            "result": "good"
+          },
+          {
+            "commit": "e395358206d74572ac9247a9983f39d890204ce9",
+            "result": "good"
+          }
+        ],
+        "investigationMs": 3852883,
+        "patch": null,
+        "checks": null,
+        "scan": null,
+        "history": {
+          "mode": "deep",
+          "maxRevisions": 120,
+          "budgetMs": 3900000,
+          "stopped": "time_budget",
+          "revisions": 143,
+          "tested": 116,
+          "good": 79,
+          "bad": 34,
+          "skipped": 0,
+          "errored": 3,
+          "untested": 27,
+          "exhaustive": false,
+          "transitions": [
+            {
+              "from": "<redacted-parent>",
+              "to": "<redacted-culprit>",
+              "direction": "break",
+              "between": 0,
+              "adjacent": true
+            }
+          ],
+          "gaps": [
+            {
+              "after": "60e56fd9557869c64d45b45779ee96648ff7dd73",
+              "before": "<redacted-parent>",
+              "untested": 1
+            },
+            {
+              "after": "0dbbf04964634d5eaaf698c3e3b8bf9c17a2fcbe",
+              "before": "2ddbc0d56bf2c1c01cc586e4899b1bdddee543b1",
+              "untested": 1
+            },
+            {
+              "after": "84b7b8839fa8691a743da9cdeaf89b68ace506e1",
+              "before": "3ecc744123f04ef65441bc420a9887651077179b",
+              "untested": 1
+            },
+            {
+              "after": "3ecc744123f04ef65441bc420a9887651077179b",
+              "before": "14f9db73d401cfcc59d84ccb32c67a9e4ff090de",
+              "untested": 1
+            },
+            {
+              "after": "14f9db73d401cfcc59d84ccb32c67a9e4ff090de",
+              "before": "edc383d8cd3e657bd4bc601e937fb4ffc9f57037",
+              "untested": 1
+            },
+            {
+              "after": "edc383d8cd3e657bd4bc601e937fb4ffc9f57037",
+              "before": "b8b67f25b4af6abbd8b626adbee83e4d864cd097",
+              "untested": 1
+            },
+            {
+              "after": "7ce0c40e70da95e24a1308cb2f25217a924ffcaf",
+              "before": "0ecd4821355f623218e09957a18fc644cb071212",
+              "untested": 1
+            },
+            {
+              "after": "0ecd4821355f623218e09957a18fc644cb071212",
+              "before": "812cf86f8e7a74bc1116174f72a245b6a0469af6",
+              "untested": 1
+            },
+            {
+              "after": "812cf86f8e7a74bc1116174f72a245b6a0469af6",
+              "before": "349c48729f5808c130b67d1500dd7ac1906da803",
+              "untested": 1
+            },
+            {
+              "after": "349c48729f5808c130b67d1500dd7ac1906da803",
+              "before": "e462f0e7cd717571d7791110fddd6766b6f2b563",
+              "untested": 1
+            },
+            {
+              "after": "d1078e756ad773dbc478230c465c1f9e5f6ee574",
+              "before": "d0cc3874d68efd895d131dc81ee3d9883f3eb4fb",
+              "untested": 1
+            },
+            {
+              "after": "d0cc3874d68efd895d131dc81ee3d9883f3eb4fb",
+              "before": "4d2add2aaf049672f57826f99f24ebdecd2ce4ae",
+              "untested": 1
+            },
+            {
+              "after": "4d2add2aaf049672f57826f99f24ebdecd2ce4ae",
+              "before": "084aa1f3b637dd5a61f69228d3184108168a06e4",
+              "untested": 1
+            },
+            {
+              "after": "084aa1f3b637dd5a61f69228d3184108168a06e4",
+              "before": "31b2f94b0deec375807e4dd2c38bde258437e339",
+              "untested": 1
+            },
+            {
+              "after": "4d6fa0d96f81a1adfc0e9f998d443be1e3e7591d",
+              "before": "0de958e14ba8c0b354439f6a8621f6b16f1f55f4",
+              "untested": 1
+            },
+            {
+              "after": "0de958e14ba8c0b354439f6a8621f6b16f1f55f4",
+              "before": "4993e3af579a27cec950401b523b6e796eab93ec",
+              "untested": 1
+            },
+            {
+              "after": "4993e3af579a27cec950401b523b6e796eab93ec",
+              "before": "b7b70a8eb055e7624dfc38a05740487cd08c0416",
+              "untested": 1
+            },
+            {
+              "after": "b7b70a8eb055e7624dfc38a05740487cd08c0416",
+              "before": "c5c42fb7d0af9905f1527c741b898798feb48e8b",
+              "untested": 1
+            },
+            {
+              "after": "7376a8d2324d66d264a33fb27ca1a4882b25a986",
+              "before": "5493cfa86c57d66c260e8b62655c2bd3d2c98378",
+              "untested": 1
+            },
+            {
+              "after": "5493cfa86c57d66c260e8b62655c2bd3d2c98378",
+              "before": "bf267925f7a96f576f781416624d78876b1ec42f",
+              "untested": 1
+            }
+          ],
+          "gapCount": 27
+        }
+      }
+    },
+    {
+      "caseId": "threejs-extrude-missing-caps",
+      "verdict": "identified",
+      "decision": "not_attempted",
+      "evidenceRefs": [
+        "296c0c0496b1e2881de5398c0ecdea9e61c210cd6b59266e2d9ae658d63318f1",
+        "e4999e4edfa3b0fac9e0ec274e1866813670b20d5cf352d19c5941356a1e2bf2",
+        "32b21e275789d120d35a300c9fd82d8a24cb216b4e03cfdb7b2c2f5f746c991e",
+        "31048c19513e7ee81efdd8547ebbdddd22a73ffc5f622ecf33478b9135a8adf2",
+        "29e615c6ac2bcea459cc22cd01014a31e6e5354b66b841799609f16bf4ddd10c",
+        "04d383e66c8fe7b95be7e174da82f5652ef0ee918632548e2dd354ef36aadcaf",
+        "9f7474fe14740644d2442222a07a527a0537d916d835bf74dd0ba828d531a69c",
+        "caf8cc7c713861e62d144cdee5e6ec4ac78d04860c09aa525216e4e4965cd6c7",
+        "ee9a3a1273e42c5e4fbf10405702fe451ca0fa7ed5eb08dcb474a130d9e27b00",
+        "f84be17eaf1285ae7b078dc080bc11b5b901ac3187f375cc4ce51665503f5971",
+        "e5b1f64133ae225f0d75d2dc918190893fa44a0c230340b472e5bdc33e7096e0",
+        "fb780567e84b92bbd3e4c95d99c7934edcbb28c469ac66d88155bd92301b4ce0",
+        "cc6272e3b6503df8d7394d9a3dc446d13920a76b8dbfe1ad3e9f44584bc9f933",
+        "6a5983ecd7a05134db4f870bee791081ebf55d2fb6b865b43ddbfe308b9720e1",
+        "bd5925ebac437f0675161706984d1c45f3e5224172d9a5b13fec9df7b3441cf3",
+        "07b602cbb1ce44e9319c06e99ff479dc27b6c4b91961595baf138fa613e30e1d",
+        "7b7479552ad60f7fcf56d54b5f7ef7d7fba162d79467d6cc317775ff7e0bd65d",
+        "cac9db8a9a98005defa414bac31aaced564f8b85d1596a2536597a81bfa29b46",
+        "c56bb1b58b9dec4881798e4b44fed140cf07c5df14427599c7826e6bd985aca6",
+        "053a4bfd2949ab34fbc87a3c071a37cbf608644762993590817f83a0e10ba22c",
+        "f57151e1e48df811f66b8d41fc957e40026cc1ebfffb773f209ddecbb4d619ee",
+        "452ef752d2d6fb0c0942941102f5c0fb9ea767ed53b2be9c2a8792d84e780000",
+        "6e228d48d3d11592d743840113182cf2450e214bc2c4130033c03e771a7f5b84",
+        "6600bec7760c1b4d93b9f79e968f9fb8dbf0ebe1dcdd8bd16420b052b0e1ac71",
+        "e3e4bb237822e78bbe74c7abc9cdba17bf0e91655969f6f6306eff2baf79f804",
+        "64358ff6427ff10c355cb1a79d97010da9b6bfe52332692796457fa4543a50a1",
+        "b8b96444ebfbbd6aa798f3b13692a66286a527f505a7e5d13e84e25ebae97c96",
+        "11ab8c4697032a77fd3aa8eaef7f00911cc76ed1f8b0629d8849c8e07416b306",
+        "56756e3527b084986a84bec6a5dba222906ff4f1055b343c9ce4f810342311c8",
+        "1b814c91204825c813b76be64f382c76149f42aa955a30f4ac895e7415ecf2eb",
+        "04dcbda29ecda7666f6c87f3474824064d685f78983db0be313fdec2103b1616",
+        "292ea93a9b364ed4290cd06d0f16a181e8275f7614916ee073cba06d68f0b01c",
+        "4fe199b72b071b8f293bed3db8409a240f8338303072b32cc9c4cd76c03f6209",
+        "36c97d2cb5661af28f2eb9a74a7836509d95279fb1950110713ae979d5a39c99",
+        "4a0416af55cb11fd8f4a4d0de0905bd513a740debacf679c47870ea587744c43",
+        "b0b49f1e3c0e68c4f85b26883038c8a0510a871fda90e0004dcea571a54f0ab1",
+        "faa16d5d2afdd6d3c58315f0124c418312571947fc533daa261cac0d8223e40e",
+        "9260061196bf25e3e559da61049fc258f48b4102088ac17b4dd8cfd8a5b6a5d8",
+        "98d123839f06d105b83b340c1c7df2ffc1c05ead3ea0d00082e1ad8d5acae1c1",
+        "a988a270f31e5abe3a790440f3b62525be55d8294ebcdac6d96035e7c6b25c44",
+        "81e96ed2d93b958413a8286cf86162966a749e2c8cf6d43037bd944ca548053b",
+        "8b7a613774a09da6ff2e90bcfcd378fcf7fddff802c4fe7a382cf885a1dc5639",
+        "0dc6a4d509840a247c921461843c07b005168d98e04680aa8085ae79eb102c50",
+        "61b285261818b5ceac4b4f734cc73638943e5ed0524e2c6b747ba462b24dcd01",
+        "6cfc7628bf2479a44dc1e5a419cd61b763a1ba5722f10032783ab768484f364e",
+        "665856d2c0951dbeacdf64c8eb3d2f7ca4a6964b8e504b97eecff9ed3c2bea63",
+        "1283a7157d36be97bafac4598eba736b494d33527dce6d3f828d7934af17a2a1",
+        "a3eaef3f4fb80f890774ad96485e18c3c3116ae90ead9ebe5e385b7eaac99488",
+        "121f6f90a4c25c87b6b92e297a3f348ba0b5d55df2d9adcb8b63780b7a8a945a",
+        "c334b311445053999e60e89d7607a4c7aa48663d716ef9ef52afc8a0ca643971",
+        "ec124bcd3ff22c8d704777999fb1484aabfbe7724103e01734ce9692d9e5016d",
+        "5de66b06551c32877c9ecb37d5aaa9a542343b0f85e17d13d4b509eb4d8f0422",
+        "23b38b16467db7be4c76d277f2aaeb8e3ba5476bae734b97a1db3bb1ce546f51",
+        "cf83a75517c968a440dc6123b1a518788b56fd479e861b295d0fc519e7d1041a",
+        "25bad23296e1aebcb46af8da9b6a017070370ab519cd3c8afc08b546a573e02d",
+        "ceb836d510175498c4e509d71d8e927672de9d6ffd9cfd50d6277353e30366a0",
+        "75e904265b2d98f270a1529e70d126d75b539fa00477bb40a1de62d31e747ad8",
+        "ef6f1f49e64a32dc47425a697588360620b4de0c8fa25bc80fade1f7e9622344",
+        "eef1d2277654b12ad255a587a99320a8d82c11825185225bbfb70b6596031a69",
+        "a7f2d0817f5869b6abbd353ca2375ff1ea36c5fc4ca1d3a0418b6fb1e0627d6e",
+        "5219bdb70aa4bfe765b60e501c672184605671a211a23d3b17c9c37203b84049",
+        "4df3f50d99ac8f2842d521775aac307f46338b2f8358c07f450f1db1ada9a10f",
+        "3c2cfa49674b3e612e787e2a87bd318a0ad4190979c0f5402cd0797c6764910e",
+        "029b009387ff3b4e72585f94c1ac66e68e997abebd5202f93450f44c60a0c90a",
+        "bc3056d954ef49bd8438994ee6a8745e699c188d64651fbe2558464f734810d7",
+        "6ea6a388d4cfe39db1dd48aababa52cf9f2b065df6a39412e7a87b2b26c6f58e",
+        "396718ce3ff964de7a6654ae939b9438706d5cc82fa65b8240f9958b53fb2469",
+        "50918b02e6cf8f6c3e2c47ca73664a06177b226b0df9346447bef04bbd8e7181",
+        "5783229ba4eb3d80c450364eaec0b4c0f3da23e046258b55afc81c659d6f1c79",
+        "1da432246898fad9be75287953f75fba1bc640e8e9f07a52ab33aea0a6b1a878",
+        "d35d9a037ba0037b99e22ad36af7c969ebaffe43f96b1a733698a81cdb745a78",
+        "ef52ab77308334cf52dc3b73b7a2b17d9272f533d7bb9a7a481a01c28018c627",
+        "6447adc45f73bd7139f1253ef434a9b8557877128dc1630730582c2f95ee7fdd",
+        "a5c0258554600227127f65eadeeabd2ed11a78225b5f2e836efc593e1a9e81bd",
+        "b13472cf263fd3a3e5018a4d1d3c75a33ec7b2b2ce3151d21e0f3b1112cb01d7",
+        "2a59029c97611add83acce25c8f602a12dada56094eff2569da0af42d61eee7d",
+        "720dc51f47cc25f23025dc4ba5f275e6ce11bb58244c0e396fc55a965e041d34",
+        "15a7fc8751978079b2727e3b060e78d2d5faa1dd6de9d8d20a3ad6a76c15dcde",
+        "1b82c3ac419411bc942ebf6190d222f21de2f75a24f1952b4b3dc16e73d8a5ab",
+        "5f6bfa947cb822a142e27d1dc191ec289a69383048e82af291f0da04e29cf34f",
+        "86d83b5425c3845803b645f7ded27cda06f93647b64d69bdf843335f72a9e9e4",
+        "c89cdaed4192ac04024a9059db0e230b5eb65736436c0bbe7dd2da98de6fc7bc",
+        "4499f36ba1e25583e8b0ed068514c92ec8e2d0f2434ccbb3a4f9973603e04755",
+        "80bd45b8bdba63e7d06f950457432dddfc03c7f0eb89b9de8088d6324613377c",
+        "5cdbd8a14d0bb24747e526ff76429a68b49eb4206651e56ad7ddef8fd5a138e8",
+        "14549b640d5d044410f3857de1c00cd6e1eaf4d3adfe055bb12f5f7f4a857723",
+        "e9b5758cac16e64a8ef17a053ad90b0dbfbcac4b4b3422916702895c22a65e02",
+        "3a0758f98028a9e769cf5645e8d5dbd1170b84e7744f648a94497e49178fe51d",
+        "e46485256d7898a5ac5f3b1e8b28e4404606663b24322b8d6aa6632fa720575e",
+        "a44c44164cf870a77a2bbc2268b9586368aad179a620f737092a7b1ba61c9505",
+        "69cf420be80a405fd8c44b6f9c7699a06799eee0d581060e5074cdf9155b4992",
+        "13b4ae1d73fc9d15d8fa0db81c97136e61918973dd93590e3650abe3a6f7b264",
+        "47b93367c519c50b7d10ab8a2cfaa6347a60991b6482e31a889c9cdcf0c8efae",
+        "479a0f01ff90c13ea366ff88c7b6d7a3cfaf9a5227d9803dfdbdc89a579b5f69",
+        "fb34eb0c99591515dcf4c50d91e6cfbadc9164a270fa11e4eb124bde73c6e6be",
+        "adaf1e84108de439677e0cc706ef1d672d65f0b67953721b7fa1ba44a9c9ed82",
+        "2a97c6e7ff9f5bc4ae9104c6c4aaa050e407c92b2c2fafa44cf305aa9ba25641",
+        "2fb5cc29cae62fb7376d6aab16a8c499622a06b8b4fe2cd4653a66fee1b5cea5",
+        "7c8269f69a5855068b18dfd7deb015330f3be858609f67c15b6755cc70bc8eeb",
+        "e09aee9460547c5c34fa3647425467fe9fd5648e95a2462e0252796c7845cd2d",
+        "2f6692ae280bcf448637c1a0b1f35cb003604bf148fcff30be49d6483c5c67d5",
+        "3f3a0b77d9e44f167ccc6bc44ba071f3dd4e2b680880103b72288b492abbc166",
+        "764c5a4039be34848d0e3270a94d1e34b1972bae97179feae34f277f6432dc19",
+        "653399feddf3776ed882bbadfee955b12ee057b03f767ecc860f70bcd8347f07",
+        "3438394b438b9975f59a785680355c36991257eccdc5fe56baa061864ca01c75",
+        "0006d247c9016068422481758b0d7b51e40758f1c423c30ddfaa61cedc2413d7",
+        "ec6f12c088e0263fc122e4d250bbe7cc177133b121c43b6c17968349af8eda02",
+        "98bc7271dc53c1d8ce983e020134a71fcd1c6c81cc70de0e3770114473bb462f",
+        "0246c77f072e2bf40df371d05c28353195d23f80cce77b79dc4fc7afb2bc3034",
+        "dae783f22ecd40d5c1a1882d0decc3c25972aabcba226dd502a194a01411278b",
+        "5dc6c55e9ecaffc8c82813455f7c2a14e49dfe3df34bb3f3d474c7878386025e",
+        "08f1ea3c132599d3c11d3e731ae81a10fe40ff3959ba0c44d1eabcbf2342ac19",
+        "fbe482e8956fa1cdb12883c84fd063a81238ee0552c47011749c236f86ca06bc",
+        "3fdc58b5dbdee34a583188f2ad42a67cfa4e3eacad0db9c38d237b6ebf3fb0e6",
+        "751d000c46b6105a6d26ada75c2bb3c165c4448627690288ee1b681bb4a861da",
+        "3ecff5f33bc2921c35520cf61d986b84a948913f03cce7d70ba9fabbbc2e1a14",
+        "8c378d655404d7c8eeee60920d433269f1dd53fb378f9c35df93c7b53f0c629f",
+        "34bb027543fe77d098e44c89514e7326ed98a78aa533a87c11a57ff4a1731a47",
+        "04ca122785b11ab10fa898ac6ed83535c40fedd7863596e69f62fe0469aa36b8",
+        "7ff70d9957252016a9b22ac15cf623b53a294912e75566906416314ac5033258",
+        "49e36ef9c880bf55efbd18c513294fb4f00f54f35408c24109a3032276a19bc7",
+        "56728b2e32b3d0b01506a5fc9f3a8ccba2739a46e2b20885fbf5cf1f9c15b293",
+        "44a1468043974a68ae01bb112a64e07a00eedb48650a83763e337f9ee0f09ae7",
+        "ff88892827348caf891e2d10b3dc709dc4b81bfc865f84345b44785156aa322a",
+        "49418c28977f5d24f6789d428119a13e00476433cb126f1af70a93d704d3db2d",
+        "4cfdf7cd02c66cdbc42b41d6c2c50d50cc6ce6d0cf69e343610846de171e8d96",
+        "3cc77cabc533fc18b8289473b6f5e1f249fa1952a41851758c5cec1e7d4ac503",
+        "58e518bb98755d771eeef09e297c97e13e96bdf56dbec921b8aadae0d57d5959",
+        "7da0bed88b0f335cc4018a3fa41fb8f7fbc89ab55192c685681a81e27cac4781",
+        "fcfeabb9cc25cb8528df67754578034748d7e6a558987c822875ac5c2a1c5427",
+        "83279593f7e39e8dbc1fc4a627fc8853b163a335410dfb7391f70cd08de1fa71",
+        "6402bea5a038cce4bc827dd40f3afedb11d0bb3552b73946207b8a362fc5d6d6",
+        "f0935184c7ec394b0a29098a182430472ce0726ec2dbc3d75f3e192402456a28",
+        "bddd816d627e2611b74d4eaaa16c070669c9e264d5e65c89ee14295a4550b417",
+        "2d641584fd9c49c7c94dccadd0e471e841cbec92999cad27b4ab8efd02641a3b",
+        "546333092d2c3b45ad2707609c00376e5131cb27f469cd16f83feb86d1e30d4a",
+        "a868d1f43cb3c207b6b49c84e727bebb2f0a0dac3e19341fb3ad5448a0fba6f3",
+        "dd14174cd648b33a5c6cca572359fabf39c549888a692bf8698a226abc3a3031",
+        "c9ea554f30bad5671a9c3960d21929ca5d149bebd1f1da03427b92dab50b43da",
+        "a801c02cee762d0d998ba5772eea1ed8fb98dd20332b87eeab5458d74b26d2cc",
+        "df3db8224c6d3522851d6efc483d9a265ef5bce87b7c8ba716dd7e515fe3629c",
+        "e11e00a3e810b1fd3f3b92654522f3b901a52f0314563fcf6fa353f208ffed39",
+        "c69289710b82de4719106ac5e1dd6558bff69677805c8622125ba2048b6cd11f",
+        "236d86e8fbd8b738401f75db36a3465cf2f35933c0dfe70064c5c8869c5152e0",
+        "6b99ed7929d588e3464e4a6d5ee97ee80b83c2d7e25c3dfdb0ed3744b84011ac",
+        "22cb53f527dd904bbf5fea87dcbaa823757090b0eb3f45e9d5a628114199fb9b",
+        "6a7b60eed7e4f2743f9854d01b262bcd7bdd750c8d6a47db468cadfda15268e6",
+        "731a85f19e283f132423b58ac91ddd25940a4184cc3e2b887c4e749c15fa6027",
+        "f6ba9a03a49e6d804778693070ecacd8a15c64886776b641951c1db59db50f8b",
+        "25f6c73c5b85fa24f6285974659f44094e6964758e2c415b975c30271e00d2c9",
+        "92dd7dd7922514ae8f88e8f4bd02feef5f733e2b90223f78f92bb18b1fe0888f",
+        "af5327ab6ee702817cb1615974be199bd41d25f07b61d61919afa4b749f6c0e0",
+        "8f5467ff37315d62c3b6e6a922661839239c7df439b3df64d72faec377aa1a09",
+        "9fb8fd73c7fb7f7ece9527707bbce7b5cf2b02c9c8c3effca6fc1648ccda27d1",
+        "d206e4bc57e5a173186456086e1e5e505e339970afd52663395198102430530a",
+        "c148da0057c3a58611c678f647bbe19e1741da9fbd2d21185c64dd4accf6fca7",
+        "925b8175b91df4bad25aa435a86cf8c7a5a94924bef24b6cd3df6b99836b6d3f",
+        "673cd628a0fc74e8068def055a4e7468dc7a2d59d1ac3cbc8114ab60159cef9f",
+        "cef03a47eb5f75d81776a31c8ad8caf81b47ded0910290164786be8103e418d4",
+        "e259059d46ad350485bc6ce62671ada5a8e3abd9f7407689c95f626ff9ee0085",
+        "54bf270f8c5c687d91ffc7f1e885e60a5686b0863feea2e2d67f5416c1a25bf7",
+        "78262c3417cfe3a891aebf3f5ffe773e9afed8bda0ab0e9660336eedc5c1a9c7",
+        "0e7495af7db04feaf6c5d6dadc2667dcbc4e704dbb1c76c1845051a93414beb7",
+        "6d4c208f22769c93855a37a3c004f8f83f0bef381fbe3507a9297a9e71dc1183",
+        "b9585d76da519e6f4b7feddd61648d4835423f9323823c3a05421afff35486e3",
+        "3981127087b2b37e3579d69c279d8ebc4f857c51152fc2ecb4d3362a16094db7",
+        "8d966f5290d14605b9acce6641055ac95d8e9cc605391b752003c7efa600ab94",
+        "fdf5c42a3a89ad41aa20183ebb4858239434490e0801c89a1754917a5059b510",
+        "00aad9e5624f828f42ef6591273249cd0022e1fa7695b4ec678d99818a77c05f",
+        "6c8fce98e1abeee1523d406ab50a98f36ddc91b8b70f93206b4a94308d4e8bbc",
+        "ea42ed01aaca6fecae64bedd9a1da785e12548489070fdebd34359fc8d090248",
+        "dc2ebc9afa8ac4cbc434e72ba84bc9240b69ae3129bab1b028b5e6186ed354b0",
+        "943c9493e7518740777e65a1f5dc796a4da00babbc70e2dac5e1cc8101659cf2",
+        "dae64c0157c40a63a52d0674a146cbbb194e7148c7b1a1bc0b774f3e1eaaf960",
+        "5c041364ce6eda98c5452230897b293cf5637cf976ec04f49faa646fe5d4130a",
+        "1292542b408c37ebf73ebf8eebe3e02709eb757552fff9a60d8e4563b44ac004",
+        "9d11e4150196d40faa3025269d1acc680b90686ceb72b852afdb64c714ac5226",
+        "c0bd3d81b85dbf68cd349d8c666af6ad315386e1944cd38ca706a54b70971d16",
+        "726b57b270c463ebe219bfdb62fbfc6db3dbb3dbef3acb3ee133060294c98b6a",
+        "7c1f28e4284db4128ac7a26b8fe8917db5b7af7e802acd49c18af5bc8457ed2d",
+        "0344fa234eb338a2a8eee10d8c40693ccae3e13286a706c321588a4be331f86b",
+        "d6dd445269999658e0e727a35953fe910c2871b8ac4c7ba4809cc7e111ad98a0",
+        "652807a3ea2076c24012aeff3ee59951b23a4643d658602c563f39c6477e5030",
+        "2f0c65f048fb76cde81569914f025ae4eb260a0e86fb41711eaf32367021a5df",
+        "02a0eda85ef420a0d99113a007dd9d6e33e8583568e33623ea69f59b7f7fff92",
+        "ba648fbfc7c0e45c05fca5d4c087ab8a06080d8bba3a7486f1384845d9e89b8d",
+        "681a7121f1dcdb48b0ecf10fce2add673af2d19db3033d2b8c0eac4a108aaca0",
+        "741f9da26e3437ac4dc6bceee1bf40a03c6adaa0c8fc76adad48bec4cc5061a7",
+        "dadb87f869a52670e85cd6db7491ee5deae252f771ad4f497515592370c48c9e",
+        "4893aab8a8c2c5c2206fb7da4fb86426666d87dd65bca97d2ef5220f1e001275",
+        "30a678b5dad470ded5f7bcebf506d2b674af6dc2f73a022e0cc4a01cb2fca1b7",
+        "0fdcf11c14c4ba35671d654d22f7af4797e58e6036a8029c007caf1e6de7659d",
+        "6f788065607460ccac57f7e0d217cfdf58dfbe5cd063381a7cd57480aad06c26",
+        "3218e94a693b0085fe361a8b33730a8ff872a986c221d0c70c390328fa5d88ac",
+        "67b046b26ad28097748bffb503bc83a42011465fb94df8ed4d3407b1dbfe6149",
+        "aefe5b5962c8d00a752cba585b2070e92cfcc713d6d9cf2080a4e3094afef7ea",
+        "4fee6386fa540e95d014e43bc228bfa268e502ec574cd1993b766d726522fd11",
+        "35a41af308d8367b46dd9a56e4ac120a0f366b2f97d468fc9d849d5ef6e07258",
+        "6668ac90ddf0d3f1ac97402aefc7f04a9911cb212caca160b7dd295734172ea2",
+        "3cdba8b82784472887f18a11f30d2092503abedfb3c2157d9b73fece751c1c1f",
+        "06860c7914cd0a29edd40feb6902aea487e76e230ed2c34c015915bafb726b8b",
+        "5cebc18b0328af2e94ebfc4f516cd02e88340af3aac0ccc11b3ea150db47e194",
+        "45f67af8892814d7de0fbf5359a4989622c8542f9931957dcb9d251f647ca48a",
+        "8c0c0e41aff9f139de760f50eccd584ab9400143a50390ee74f7411d33a64192",
+        "58087eca118020eff1f12fed669174c7469fa55bc87047641f977ec5160e77e7",
+        "24d05af292ee9d92417563d3db7b8e95866ddf8ae73e3ffad18e827223068610",
+        "6b86da49019feb0a7dfd54916b0542335d194f7d552a16073d66fb0e24ffd431",
+        "5cfccb08531a8a99580283f5a2f5de29f46992a7c360e98952eb6751395f8d0b",
+        "e75397ef36c853d13d9b8fa6f535e18783b6f650c6a4e5470073f6839fbcb305",
+        "5256cfe8701debbed3d6a87ba929e1e365c0b725c9f9d2171edf36cd2aedfb06",
+        "2f31955564ca9193c8167ef7596c3f644d6796cdc338c5714746587e3277c1b8",
+        "137a2520f3707a87631e50705b30f60928922340abbfdcdca2c716dd9c6b3fb0",
+        "97463438e8f9d4b12e42e73da9af3d2f817602fc98636cf15a20220cbf34a818",
+        "92c4195f73ce6e2d512fbda8873739c0524651e43145dc4a15a21bbfb7e9d5a9",
+        "37ddb181c21c41a44bed3dc3eaba027cbe00c6d759d7280202c9077d1a0076a1",
+        "046e468d1f8e4a3e2bab21379493015307db7fb3b49068e9271edbe655bec4a4",
+        "225a62cda60c61a236293b47a6c96fa43c38550b42b184239f952e0bc6e49d4d",
+        "3119976e3c000f8d3f928dc0512ff63c8a07f86e17a3037d97d24dec37bf1077",
+        "df22cf750f4e373c005aaa263a9c2368cf2efa952fc664c551399ed24efc65fb",
+        "5753f7e62afba2e40120eccc7d39d635b458e3afa44dc0c62b4b8026f9a75499",
+        "74516587544b8b3fbd7f617dd7392b5ad317e92281e4027a523596857687046c",
+        "4247fddeed7df0c3c2970c92d759dfcc042e88a78937d143607de5f6b5d46442",
+        "ca5977fb1760f8d9de117f31e261c38d0811b4aa619e866b1b66fb235dbf5d8a",
+        "5a86c014766e0eb43960bcca1705fc4f90b107ad03c4fa95f75e173aef57b3cf",
+        "a89051b4a31bbf842c614d57a5dbfb250089866cb7ed569747d8c94393688b90",
+        "683b1937035d79e83dc774d7037e074fac40eded8bca7b89064323f51f8b8d96",
+        "f78fd027c59905c7d31e5b8e33a42ed623dacf2041c46c48d887ecf66f1434f8",
+        "ffae0d1c0b42507b8f72fe41a0606705e14fc4715e665456c18ecbf00405986d",
+        "e89dddb9b4a2ca4ed897279952c3eda135115c0bda92d6ea9ac833f31c6954c2",
+        "e531316ee5a0e5203be56f8d717fc62141115c3e8e3db0d5564745ec8859f213",
+        "e6afe6c811b15fb4fb9bee76ead457aecb759e1181108e6c63fd762e1546a2b2",
+        "8e13c7e175eb816c2643dc432e9a0d3af947e298888d65202991289270d47945"
+      ],
+      "risks": [
+        "Deep investigation stopped at its time budget.",
+        "History coverage is partial: 112 of 152 revisions tested, 40 untested.",
+        "6 revisions could not be judged (skipped or errored).",
+        "invalid_repair_input"
+      ],
+      "nextAction": "Diagnosis only: the regression boundary is identified, but no repair or verification was completed, so there is no reviewable patch. Generate a repair and run verification next.",
+      "evidence": {
+        "good": "c6620cee323838ead14035b37008f401edbc2ea1",
+        "bad": "f230fe9147bfbf9c689a8d62b72d757395a513c9",
+        "culprit": "<redacted-culprit>",
+        "parent": "<redacted-parent>",
+        "candidates": [
+          "<redacted-culprit>"
+        ],
+        "probes": [
+          {
+            "commit": "c6620cee323838ead14035b37008f401edbc2ea1",
+            "result": "good"
+          },
+          {
+            "commit": "c6620cee323838ead14035b37008f401edbc2ea1",
+            "result": "good"
+          },
+          {
+            "commit": "f230fe9147bfbf9c689a8d62b72d757395a513c9",
+            "result": "bad"
+          },
+          {
+            "commit": "f230fe9147bfbf9c689a8d62b72d757395a513c9",
+            "result": "bad"
+          },
+          {
+            "commit": "a94801e04ef5f95f3ac94bd06c9d0d531f06d1ca",
+            "result": "good"
+          },
+          {
+            "commit": "ba6fa5aac42402a22ac4f6ae235f79022c5087d9",
+            "result": "good"
+          },
+          {
+            "commit": "<redacted-culprit>",
+            "result": "bad"
+          },
+          {
+            "commit": "b0805c2a0fd46c137d605ba098bc2b17d507b46f",
+            "result": "good"
+          },
+          {
+            "commit": "1ff22688cb6e80a135c3c91458d3d203fada4e85",
+            "result": "good"
+          },
+          {
+            "commit": "35b0fbc461520006769514eece8c3b371a79257c",
+            "result": "good"
+          },
+          {
+            "commit": "<redacted-parent>",
+            "result": "good"
+          },
+          {
+            "commit": "<redacted-culprit>",
+            "result": "bad"
+          },
+          {
+            "commit": "<redacted-parent>",
+            "result": "good"
+          },
+          {
+            "commit": "b948e1f23b4ee59fd270ce7987d1d7fb9899fca6",
+            "result": "good"
+          },
+          {
+            "commit": "54f8b109ee8048adde6d8e54315c356206d1fad9",
+            "result": "good"
+          },
+          {
+            "commit": "c8daade68ce1b20a3f6a8ef3f7d43f134b2199de",
+            "result": "skip",
+            "skipReason": "unrelated_failure"
+          },
+          {
+            "commit": "03d90f48ae47406c75d3d5b158d1a5b6353139df",
+            "result": "good"
+          },
+          {
+            "commit": "fd42cf1d382e10f8cefe2f9889ef52a4d9817563",
+            "result": "good"
+          },
+          {
+            "commit": "66ecaab3f35c8031b77d48315304effcc0049206",
+            "result": "good"
+          },
+          {
+            "commit": "c6465e399c777452093dc356c1c9b92682d99848",
+            "result": "good"
+          },
+          {
+            "commit": "9661ceafc852a1efe877c500c3872d72e2f7feaf",
+            "result": "good"
+          },
+          {
+            "commit": "e6b3f2dabb8661754bec1a403c487a7d707bca23",
+            "result": "good"
+          },
+          {
+            "commit": "3cf407d651b6b872b79ca733bca9f0f7013b0a7a",
+            "result": "bad"
+          },
+          {
+            "commit": "aea345276fd3bd2a28dcd579df08f93c6c2855cb",
+            "result": "good"
+          },
+          {
+            "commit": "d8df4aeba93dc61b501a19e1d2b3d170e318721c",
+            "result": "good"
+          },
+          {
+            "commit": "02a6845f1f1d6b15f27becc8bb92da663dd695a1",
+            "result": "good"
+          },
+          {
+            "commit": "4c5d1b5657605cfb334728f345389b2e66d28df1",
+            "result": "good"
+          },
+          {
+            "commit": "4abd4072e5c93d4f1eb1e1baac470c6f061d4ed5",
+            "result": "good"
+          },
+          {
+            "commit": "a6bbc0e4e2126f075327d667973443060fdd9e63",
+            "result": "good"
+          },
+          {
+            "commit": "1b4a21f6649f6b85525507812230bcb88701fe48",
+            "result": "bad"
+          },
+          {
+            "commit": "791353c68b19645308b70b0b2c0e2c6d36699856",
+            "result": "good"
+          },
+          {
+            "commit": "4944ad7a7f08944981987de860255b90a123f8c0",
+            "result": "good"
+          },
+          {
+            "commit": "a42a8cf7884fd596102b6164b48ca39b002551dd",
+            "result": "good"
+          },
+          {
+            "commit": "0040bd2bad650d4d28c7c7316202f7cdd91464aa",
+            "result": "good"
+          },
+          {
+            "commit": "d7dffc60b1bc3e92fb272044e1cea1caafb47954",
+            "result": "good"
+          },
+          {
+            "commit": "aac0cb59fd48d20c77aa1d75c46f5b4c1ed5b61a",
+            "result": "good"
+          },
+          {
+            "commit": "ff493e732ccc85f11896728121f8a98cb428ca06",
+            "result": "skip",
+            "skipReason": "unrelated_failure"
+          },
+          {
+            "commit": "beda0bbb4cbca942c85e692ee66efa486cea4b9f",
+            "result": "good"
+          },
+          {
+            "commit": "c251947959ac5a1947e37dbd1b66bf18bf788894",
+            "result": "bad"
+          },
+          {
+            "commit": "1eabccd84b1a0050f9d1c57c941004ff263e63e4",
+            "result": "good"
+          },
+          {
+            "commit": "5f265a259f59ccd004628919806dafdfefd5829c",
+            "result": "good"
+          },
+          {
+            "commit": "2da51185bd8aaafbc0ed7ae13151e0ffc606c42e",
+            "result": "good"
+          },
+          {
+            "commit": "b1242211bcdc28fe27e355e6059665abff50c575",
+            "result": "good"
+          },
+          {
+            "commit": "c399a18428027f60c2303b6bdcee3acb1e790fca",
+            "result": "good"
+          },
+          {
+            "commit": "537d3965a9cbc9163892d24c699a79768866885e",
+            "result": "good"
+          },
+          {
+            "commit": "16b58119d159e78fda0ead73bf5a1939462e5003",
+            "result": "good"
+          },
+          {
+            "commit": "88c358bf5944d43ba3812c44abd2cd8f5cf8b4cc",
+            "result": "good"
+          },
+          {
+            "commit": "42d0ee3c868f5154ccd1d0601640f758fdd000ec",
+            "result": "good"
+          },
+          {
+            "commit": "984b00dd86cf7948c629864dce654cf6bd9df235",
+            "result": "good"
+          },
+          {
+            "commit": "43acb6e31a42ffc38dae889b23e068e7a36bfa5c",
+            "result": "good"
+          },
+          {
+            "commit": "d630eb8c0bba5674406686ad205326ba7fbd870d",
+            "result": "good"
+          },
+          {
+            "commit": "c1b36c2e7281329a3705cafdcc97fb4f1b9aa820",
+            "result": "good"
+          },
+          {
+            "commit": "6283ccab7fb3be8fc86086db96710c2c0df3a969",
+            "result": "good"
+          },
+          {
+            "commit": "e6343e89dd919d7f66c41b75f98a80161bb3b22d",
+            "result": "skip",
+            "skipReason": "unrelated_failure"
+          },
+          {
+            "commit": "a3d3041896ebd7a78b3702907ad6affcf8f0fdfd",
+            "result": "good"
+          },
+          {
+            "commit": "d9fd766acb0a0f2a555e005c64ae6a75a9b2357b",
+            "result": "good"
+          },
+          {
+            "commit": "a5ec0a609b133321f943485e11021f0f84a4c489",
+            "result": "good"
+          },
+          {
+            "commit": "95639133d5833898147275db0757d3f4be25122d",
+            "result": "good"
+          },
+          {
+            "commit": "1964c101f4ed7da8d3fa12293c4ac620aa23325b",
+            "result": "bad"
+          },
+          {
+            "commit": "818a27987a9686ca1585a839a5e57e4232931d47",
+            "result": "bad"
+          },
+          {
+            "commit": "49f25c6e5ee731e1daf0c3978bd59cda62f76c74",
+            "result": "bad"
+          },
+          {
+            "commit": "2ed77d2e272160a43f6001bf26dd1348f51f861f",
+            "result": "good"
+          },
+          {
+            "commit": "628fc0d0bb7bb6ca8852465aeaa7d149869281f3",
+            "result": "good"
+          },
+          {
+            "commit": "108e792dd9c2f0470fddac85ad91dcbe7f406d59",
+            "result": "good"
+          },
+          {
+            "commit": "eca7998460a0af1d4c64a05efd1d004f11ba5317",
+            "result": "good"
+          },
+          {
+            "commit": "ed206c003655a5d3a3fd29b4d8ca4e35f96bf475",
+            "result": "good"
+          },
+          {
+            "commit": "a1358b4fa0822fe99498c11c1c24ff4a6e89f634",
+            "result": "good"
+          },
+          {
+            "commit": "51355d82072257069cb4d9de3f0db65c70646622",
+            "result": "skip",
+            "skipReason": "unrelated_failure"
+          },
+          {
+            "commit": "51856a60ad4e150ccd1d06c2f2b4c82599f77420",
+            "result": "good"
+          },
+          {
+            "commit": "f3f3ed345a573df06543863afec2446b52568593",
+            "result": "bad"
+          },
+          {
+            "commit": "56a1d6dcb2f47fa5786e57daf9b6da0a628b63ad",
+            "result": "good"
+          },
+          {
+            "commit": "839402d8b9305a27abcf8f64b224d3c9718828cf",
+            "result": "good"
+          },
+          {
+            "commit": "e52f524bdaaf85c25cdfd6aba033344ff5740966",
+            "result": "good"
+          },
+          {
+            "commit": "1c45822f6cb536b41ecc93dccc60363810485888",
+            "result": "good"
+          },
+          {
+            "commit": "4ab13b4acfc5c14ffdb69ec7aff316481fe1474e",
+            "result": "good"
+          },
+          {
+            "commit": "2e7fadcf7c6286731c688781441d391117c8d3ff",
+            "result": "good"
+          },
+          {
+            "commit": "ce5f72a0f91d76bee9321ce5ebcfa5b75ff1675d",
+            "result": "good"
+          },
+          {
+            "commit": "78a0f7eabd75d4cd90dd86a8201ce91e60c70b67",
+            "result": "good"
+          },
+          {
+            "commit": "ee28be26284c3371c3cf2d54fdaceb06e9301dec",
+            "result": "good"
+          },
+          {
+            "commit": "a2b8200f20c4b59f40bf42e2b50391f9297bd87c",
+            "result": "good"
+          },
+          {
+            "commit": "3e13e53360a1a59faf0211a0dabe4ca6771cc5fd",
+            "result": "good"
+          },
+          {
+            "commit": "0c6ff67cb69fb04468a498992ba82377b1427b84",
+            "result": "good"
+          },
+          {
+            "commit": "2b0adf7fa76c1b7482e2010ff27f9d6d460f1e63",
+            "result": "good"
+          },
+          {
+            "commit": "801fd7ebda65e74be5e7482c93cd99a65c1a6b13",
+            "result": "skip",
+            "skipReason": "unrelated_failure"
+          },
+          {
+            "commit": "df699b01a0f34f405d80154d1480ba382905f0c5",
+            "result": "skip",
+            "skipReason": "unrelated_failure"
+          },
+          {
+            "commit": "6b28459bc24b21e66c17252c07ece1e49dc04a55",
+            "result": "good"
+          },
+          {
+            "commit": "8ac83758c803d930b1c52464ea8767352b4d54a8",
+            "result": "good"
+          },
+          {
+            "commit": "1095272ee053480256ea3b0d3a5827fc0340936f",
+            "result": "good"
+          },
+          {
+            "commit": "5c5a685eebc32b9a86a79cbf1b4571c9f204a46e",
+            "result": "good"
+          },
+          {
+            "commit": "2b13ed63c66507f0f28cbd115cde6a907b37d5fb",
+            "result": "bad"
+          },
+          {
+            "commit": "cc3564677dd1c87c34091f07f7d13fe819e7d203",
+            "result": "bad"
+          },
+          {
+            "commit": "b944c59f543cf6888d3b2b409e1707be505b1acc",
+            "result": "bad"
+          },
+          {
+            "commit": "52a612f3c34896b615798a0e3fc354205df93a1f",
+            "result": "good"
+          },
+          {
+            "commit": "e26f94f0c536b65cb9b097a970a54de760025096",
+            "result": "good"
+          },
+          {
+            "commit": "ba08cab76a91a1f7975fb4712ccfe98e9ea38888",
+            "result": "good"
+          },
+          {
+            "commit": "eaf72e68afbff9eff5e964c74696d4ddf44c9de4",
+            "result": "good"
+          },
+          {
+            "commit": "008362f9af0d078aaf3d88eaef73942e8aae013e",
+            "result": "good"
+          },
+          {
+            "commit": "6d005b10c4025a4d1bd35226e35af5d1a14049b7",
+            "result": "good"
+          },
+          {
+            "commit": "2244d4acb61ec25cac5afb2eb34a14602c7e4f1a",
+            "result": "good"
+          },
+          {
+            "commit": "e28af6f6e96910936328a9ef00590ddae16be817",
+            "result": "good"
+          },
+          {
+            "commit": "c19e14f105a92bf323253b6420f6484dfc72b43e",
+            "result": "good"
+          },
+          {
+            "commit": "a6aa9bde267381e1de5e062ea5fe465354024b15",
+            "result": "good"
+          },
+          {
+            "commit": "7284747f79e8a189fad13a58261ead0febc9220b",
+            "result": "good"
+          },
+          {
+            "commit": "8552d3af9234459add2804cfd57ae81458d38e27",
+            "result": "good"
+          },
+          {
+            "commit": "ef73c54282da9e2f64d1268f0bda4c120bcdfa0f",
+            "result": "good"
+          },
+          {
+            "commit": "6f690db21baace1acde5aa0937c27fede8160aaa",
+            "result": "good"
+          },
+          {
+            "commit": "4edb768f269c0953639cf7138cd0eae524a1bfca",
+            "result": "good"
+          },
+          {
+            "commit": "fe2a12c88c7f9a6ddff378d3c9c0b1243cb6467b",
+            "result": "good"
+          },
+          {
+            "commit": "222a903ee0361b3331274d8fa73a6386d58e8864",
+            "result": "good"
+          },
+          {
+            "commit": "d95b2e2ada9ab039520a569cd136444881652b21",
+            "result": "good"
+          },
+          {
+            "commit": "4e441e8f7622fc0162b3b2a97ce38985ec25a997",
+            "result": "good"
+          },
+          {
+            "commit": "9817a2cd0dd81dfe2c3ad9c78df75c03e4bdf5a2",
+            "result": "good"
+          },
+          {
+            "commit": "b91fd11291c48f82160b2b15b7731a07236d6f25",
+            "result": "good"
+          },
+          {
+            "commit": "ddfa74b9e4135a19682d998fcd322bd7d4b78f2b",
+            "result": "good"
+          },
+          {
+            "commit": "aec32f75f839d1a40fb662e07e250e31762dbc7b",
+            "result": "good"
+          },
+          {
+            "commit": "560af5ab43b8c15c85bf0c0e9ec63519f6c47fe5",
+            "result": "good"
+          }
+        ],
+        "investigationMs": 3769021,
+        "patch": null,
+        "checks": null,
+        "scan": null,
+        "history": {
+          "mode": "deep",
+          "maxRevisions": 120,
+          "budgetMs": 3900000,
+          "stopped": "time_budget",
+          "revisions": 152,
+          "tested": 112,
+          "good": 94,
+          "bad": 12,
+          "skipped": 6,
+          "errored": 0,
+          "untested": 40,
+          "exhaustive": false,
+          "transitions": [
+            {
+              "from": "<redacted-parent>",
+              "to": "<redacted-culprit>",
+              "direction": "break",
+              "between": 0,
+              "adjacent": true
+            }
+          ],
+          "gaps": [
+            {
+              "after": "54f8b109ee8048adde6d8e54315c356206d1fad9",
+              "before": "ed206c003655a5d3a3fd29b4d8ca4e35f96bf475",
+              "untested": 1
+            },
+            {
+              "after": "ed206c003655a5d3a3fd29b4d8ca4e35f96bf475",
+              "before": "d7dffc60b1bc3e92fb272044e1cea1caafb47954",
+              "untested": 1
+            },
+            {
+              "after": "d7dffc60b1bc3e92fb272044e1cea1caafb47954",
+              "before": "42d0ee3c868f5154ccd1d0601640f758fdd000ec",
+              "untested": 1
+            },
+            {
+              "after": "ee28be26284c3371c3cf2d54fdaceb06e9301dec",
+              "before": "c6465e399c777452093dc356c1c9b92682d99848",
+              "untested": 1
+            },
+            {
+              "after": "c6465e399c777452093dc356c1c9b92682d99848",
+              "before": "984b00dd86cf7948c629864dce654cf6bd9df235",
+              "untested": 1
+            },
+            {
+              "after": "a2b8200f20c4b59f40bf42e2b50391f9297bd87c",
+              "before": "4c5d1b5657605cfb334728f345389b2e66d28df1",
+              "untested": 1
+            },
+            {
+              "after": "4c5d1b5657605cfb334728f345389b2e66d28df1",
+              "before": "43acb6e31a42ffc38dae889b23e068e7a36bfa5c",
+              "untested": 1
+            },
+            {
+              "after": "3e13e53360a1a59faf0211a0dabe4ca6771cc5fd",
+              "before": "a94801e04ef5f95f3ac94bd06c9d0d531f06d1ca",
+              "untested": 1
+            },
+            {
+              "after": "a94801e04ef5f95f3ac94bd06c9d0d531f06d1ca",
+              "before": "a1358b4fa0822fe99498c11c1c24ff4a6e89f634",
+              "untested": 1
+            },
+            {
+              "after": "a1358b4fa0822fe99498c11c1c24ff4a6e89f634",
+              "before": "aac0cb59fd48d20c77aa1d75c46f5b4c1ed5b61a",
+              "untested": 1
+            },
+            {
+              "after": "aac0cb59fd48d20c77aa1d75c46f5b4c1ed5b61a",
+              "before": "d630eb8c0bba5674406686ad205326ba7fbd870d",
+              "untested": 1
+            },
+            {
+              "after": "0c6ff67cb69fb04468a498992ba82377b1427b84",
+              "before": "9661ceafc852a1efe877c500c3872d72e2f7feaf",
+              "untested": 1
+            },
+            {
+              "after": "9661ceafc852a1efe877c500c3872d72e2f7feaf",
+              "before": "c1b36c2e7281329a3705cafdcc97fb4f1b9aa820",
+              "untested": 1
+            },
+            {
+              "after": "2b0adf7fa76c1b7482e2010ff27f9d6d460f1e63",
+              "before": "4abd4072e5c93d4f1eb1e1baac470c6f061d4ed5",
+              "untested": 1
+            },
+            {
+              "after": "4abd4072e5c93d4f1eb1e1baac470c6f061d4ed5",
+              "before": "6283ccab7fb3be8fc86086db96710c2c0df3a969",
+              "untested": 1
+            },
+            {
+              "after": "801fd7ebda65e74be5e7482c93cd99a65c1a6b13",
+              "before": "c8daade68ce1b20a3f6a8ef3f7d43f134b2199de",
+              "untested": 1
+            },
+            {
+              "after": "c8daade68ce1b20a3f6a8ef3f7d43f134b2199de",
+              "before": "51355d82072257069cb4d9de3f0db65c70646622",
+              "untested": 1
+            },
+            {
+              "after": "51355d82072257069cb4d9de3f0db65c70646622",
+              "before": "ff493e732ccc85f11896728121f8a98cb428ca06",
+              "untested": 1
+            },
+            {
+              "after": "ff493e732ccc85f11896728121f8a98cb428ca06",
+              "before": "e6343e89dd919d7f66c41b75f98a80161bb3b22d",
+              "untested": 1
+            },
+            {
+              "after": "df699b01a0f34f405d80154d1480ba382905f0c5",
+              "before": "e6b3f2dabb8661754bec1a403c487a7d707bca23",
+              "untested": 1
+            }
+          ],
+          "gapCount": 40
+        }
+      }
+    },
+    {
+      "caseId": "js-yaml-load-leading-blank-lines",
+      "verdict": "identified",
+      "decision": "not_attempted",
+      "evidenceRefs": [
+        "6f54bb5d221ebad415d6afbe80e71d3da0fef1a59b2e37976d208ab80b205a61",
+        "5423dd0653a4f496278f1cb6d2e1ef459f924d5fdce1de15f8b99983a5d2fc5b",
+        "cec3b36ddcc65284efda1a024689288e8f714c2fef4570d3d2c6541a54945196",
+        "928922d4518c30f39837fb1e3f08113c2cb8453a4cb5db9d96f750730a7c56aa",
+        "0efda93bea7e456a1ffcde96fe6a1a0c037aed7d523c6efb553b6a158203e757",
+        "17ce03cfd53260e0b72c36b0de87ab02ec7d58b39fa8c3987e18215add2d4230",
+        "3ad87cd99955ee896078e430083bfe569d9ee40da3ccd831d123cfe6c8ba60f0",
+        "be905e543a7cf22a7a00ede1e4a3f96f262be1123d671a111c53bc6438d74271",
+        "5a9f5d90609ca9863c93ea6dbf16831b5413659cbc16e5bee0ed766c195f9468",
+        "b5cdaa5bc0e56d37d16cac70242a10fbe05824aadf02847b0120f27d36ce4971",
+        "d02375d626d34800fe5f010f837d3591353af9864a52b77ba7c6392c438811e1",
+        "34e5f12d24b110e34566f4ea0676800da2a8226330811c8ff440d695db096438",
+        "b6595bedb4c03a55f4dee0e27c35ece66a002b53378fca2234947e0f99e689cd",
+        "2b5692a4679c715667c11a154d9b4a7eeb60d868cd5ac871266feac19919a3ab",
+        "4437490e7bff569c34e859ebd308320786d2297325cba7d92897aeaa5e3a93cc",
+        "5f61cb1aed5fd992c9fe4478a717c3de30e196a8df29da6a62e37bb2d90be0ff",
+        "a4b85f94b21a806f71202f125661b435250a761f11fe87aae7a8ead9072ead0b",
+        "06b2b07b2c752636659a55bfcdd772d873ffe280f589b7f280a622920413708f",
+        "22fa07836bfb8971d06f1bf77a5e374e27487155db377592ea50254c5f768b42",
+        "0ec73648818b5523d0c77041b3edafa191d24d28c70f3225f9d72681f7805349",
+        "a4216517f7140e42aefca12e3742d0437e2a9d6ac0eeacf1781d0256de70bd94",
+        "10e8bbdf259cde111de44cb1d603996dffae5d1ada0b92fe38acf7b750df2ab9",
+        "3d309ae247053d084b489a8d994baada4f4e9b9893515a39708379aa27b1d81b",
+        "a7402aebde2af48ac72c31a00206ef0d21d5fcb4907e76393a18fa56af07e257",
+        "f72f183ae8ec6f0f681ca2a44caf08dc14d1a8034bff81df4e812abeab993c16"
+      ],
+      "risks": [
+        "invalid_repair_input"
+      ],
+      "nextAction": "Diagnosis only: the regression boundary is identified, but no repair or verification was completed, so there is no reviewable patch. Generate a repair and run verification next.",
+      "evidence": {
+        "good": "8a73181030e075b208c8f4065a4888a786365ae2",
+        "bad": "c50f9936bd1e99d64a54d30400e377f4fda401c5",
+        "culprit": "<redacted-culprit>",
+        "parent": "<redacted-parent>",
+        "candidates": [
+          "<redacted-culprit>"
+        ],
+        "probes": [
+          {
+            "commit": "8a73181030e075b208c8f4065a4888a786365ae2",
+            "result": "good"
+          },
+          {
+            "commit": "8a73181030e075b208c8f4065a4888a786365ae2",
+            "result": "good"
+          },
+          {
+            "commit": "c50f9936bd1e99d64a54d30400e377f4fda401c5",
+            "result": "bad"
+          },
+          {
+            "commit": "c50f9936bd1e99d64a54d30400e377f4fda401c5",
+            "result": "bad"
+          },
+          {
+            "commit": "e956f91c1795a16ad771a23e4910a4e774a60ec5",
+            "result": "good"
+          },
+          {
+            "commit": "b1a453737b492623701c8ea7061556623a8e9b10",
+            "result": "bad"
+          },
+          {
+            "commit": "<redacted-parent>",
+            "result": "good"
+          },
+          {
+            "commit": "b9c93e2328702b0a58bee255789300f27c1d550b",
+            "result": "bad"
+          },
+          {
+            "commit": "<redacted-culprit>",
+            "result": "bad"
+          },
+          {
+            "commit": "<redacted-culprit>",
+            "result": "bad"
+          },
+          {
+            "commit": "<redacted-parent>",
+            "result": "good"
+          },
+          {
+            "commit": "ad218842927bba07dd784ad61324ae619bce91d2",
+            "result": "bad"
+          },
+          {
+            "commit": "65ad3b36eae88b9525991b595725896e2a1973da",
+            "result": "bad"
+          }
+        ],
+        "investigationMs": 8209,
+        "patch": null,
+        "checks": null,
+        "scan": null
+      }
+    },
+    {
+      "caseId": "underscore-shuffle-string",
+      "verdict": "identified",
+      "decision": "not_attempted",
+      "evidenceRefs": [
+        "633f5003fef3d3b635d2a67b86cd716ace6b1f4f7756b980761af4cdb9a82d8c",
+        "5c96f896dff3c2fedc150cc6fe924e4887f67f0993cd0431875f1f8e4aeb8c10",
+        "7e6c470ad0994b867fdb771186e47f05048543340364bc7de71495e57cc8644e",
+        "26ee821cbd47ac42967715b924a86a6058ef2d1d73a2cbdc788cb92916bcb2c1",
+        "420d7c2f365fb766a0456a6770648617929294da269da045771957fa1ce42460",
+        "0596e7b4f2b31f1e4e1d18eb2f8bd9504663905a393ad520de07302fcebaabc7",
+        "938afaa5c09f96bd8cfb276c9592058e8d3366c5a8ce3cf096bb2448122e8ad2",
+        "0fa48a2cfcde114c3e8386015e766e7ed82a0c2f714035469fad596a044ef7bc",
+        "50e5293c376f9c35ec43599477706d2faa165cebe132ebf7091dde19077e665a",
+        "7a7b536fb56cd2fe215e1656b8e3697bbc81c36c96cd7387caf663e1a65d1ff0",
+        "c3547acb6b043df9d5926af1ef1d02afa56df09debf9aae9d7cbcd18294863ab",
+        "fc066a8abe68ac00e9bbedd3e409b191d17eb610b029f8fbe35ba1f65169a18a",
+        "ed349a25688bd040ec174e48df7b4555e3dddf0e9f91bcb27894cd9c56427438",
+        "f02c50e0a2e7f2b0512072308844b7e592a6b722c19fdd0de86535ede2cb23af",
+        "fb221982866e294dc6b260bbf77a63b3056a3397685f8cace52b303daffced78",
+        "ccc9d37e4409fb025f985d80989a9d86e5a713b3c1a7902aa17f56fe3ac3c6ca",
+        "7b09736505a01a04037685ec8ac2444c35f07cea23f90701853835b1739a560c",
+        "ba0fb3a620d6796904986aa1e89450db8159eabb666ab1acd23af0baef692147",
+        "0d75179825c7b0274d745b9531c9e6cdaee9d1ca484653ab8424fea372809dcc",
+        "8bee509b674c4127228928e34bd394b5dd640e57242d8805115993b61553305f",
+        "62b2b496e0ef48280e5337f6b15dad238fba5293cf93da56747895271dd7faeb",
+        "a1cd1daf10f0970ff07ac2c7955d596c1c506cb41cd16d2d3efa116cb08d4b01",
+        "51ef34557a0664ff7643a6259bedd7456ad3b1e94d912d5c9339337aa785199a",
+        "938cdc6bc2fe41190024c4756575d78a99bb989efdf288dda534f2812f09c3d0",
+        "0ef6c3671c0d5c014ba0b2e66f87ebdd2e0d18e778c4d98c3bb0b2d305d00ed5",
+        "3c2ad945a2636bc73d86e107a15474b4855c1df092f52d9c81b9767cf23b4730",
+        "ed8c474b8fc6ae5a4b8d93ac3a5aa0eb10b9852643c6aa8c792a6285c7420660",
+        "be9476dcab7fca616cc25c0eade44b55e6f30590013ce80dbcc611f6d69fd985",
+        "7fc9ec33013920acf5c760f6c8377af99aa54600c745a216ffb58597e8d31c1a",
+        "0ec7e03c0304fad990799c11e1e4096d1bdcdc45f54696d81acf9e753b902c56",
+        "8b0169f2d4bb2c956f0f4be67cc57deed00716177fb0427734228ed9a23699c8",
+        "d5f39656bcb2b261dd1dc77739ef67d9f53dd7552d3403af0200c79492fdf92f"
+      ],
+      "risks": [
+        "invalid_repair_input"
+      ],
+      "nextAction": "Diagnosis only: the regression boundary is identified, but no repair or verification was completed, so there is no reviewable patch. Generate a repair and run verification next.",
+      "evidence": {
+        "good": "e4743ab712b8ab42ad4ccb48b155034d02394e4d",
+        "bad": "cbecaf0377a3fde1e25fdb3d3138b27466bc4eb7",
+        "culprit": "<redacted-culprit>",
+        "parent": "<redacted-parent>",
+        "candidates": [
+          "<redacted-culprit>"
+        ],
+        "probes": [
+          {
+            "commit": "e4743ab712b8ab42ad4ccb48b155034d02394e4d",
+            "result": "good"
+          },
+          {
+            "commit": "e4743ab712b8ab42ad4ccb48b155034d02394e4d",
+            "result": "good"
+          },
+          {
+            "commit": "cbecaf0377a3fde1e25fdb3d3138b27466bc4eb7",
+            "result": "bad"
+          },
+          {
+            "commit": "cbecaf0377a3fde1e25fdb3d3138b27466bc4eb7",
+            "result": "bad"
+          },
+          {
+            "commit": "2c41dbcaef05691584e4c02a396211697483066c",
+            "result": "bad"
+          },
+          {
+            "commit": "b352144a0fa2d59a27dde6b3a47f989989f0e6c6",
+            "result": "bad"
+          },
+          {
+            "commit": "f0f1210daa75c0c41bcaf1dcfdb5202b3e48988b",
+            "result": "bad"
+          },
+          {
+            "commit": "26a76e419fefe08f3b7b61b9d9109f4df1921a38",
+            "result": "good"
+          },
+          {
+            "commit": "20f1cc4750c1288a9784ed02c74b6f139c3da723",
+            "result": "bad"
+          },
+          {
+            "commit": "99fd23e9a35d64a0307352573793d8dd91e874fc",
+            "result": "good"
+          },
+          {
+            "commit": "<redacted-culprit>",
+            "result": "bad"
+          },
+          {
+            "commit": "<redacted-parent>",
+            "result": "good"
+          },
+          {
+            "commit": "<redacted-culprit>",
+            "result": "bad"
+          },
+          {
+            "commit": "<redacted-parent>",
+            "result": "good"
+          },
+          {
+            "commit": "19b1e463c63b271e0eb64f83f24855cdfa216c07",
+            "result": "bad"
+          },
+          {
+            "commit": "9f2fcbb171f6babcb0b83c32b902b02f22dfb355",
+            "result": "bad"
+          }
+        ],
+        "investigationMs": 6836,
+        "patch": null,
+        "checks": null,
+        "scan": null
+      }
+    },
+    {
+      "caseId": "luxon-duration-minus",
+      "verdict": "identified",
+      "decision": "not_attempted",
+      "evidenceRefs": [
+        "7230b4cd6d4e06006fea9e80e79c80ea576622a9f56aac733cca2a4aac7dc91d",
+        "a5c9ddb73ef82f37cfaca7bec75d7ff10a929ba2ce9168fee2c89dba69cf6c0c",
+        "5a39dd6bd4fd4055e6727ec4acfac8e9ec42484c1b30316f4e83172a75f04088",
+        "e817527298fd0d3514b88c0c35cdf9da81f3bcece2b77f2f1f1033c8a0fb5027",
+        "2ceb69d5b07954b7a3a9f08ac9a8863fe32d4151a68e02a6ad331cb61aafe903",
+        "dc62cd9fb8a79eec9233843db6b44abacf76a045489f8335082ad12a33f8bbac",
+        "95a491ded72fc3c5c0acdf1e2a43d810c3904e0ec5eb6c5f3e84bfd9634fd9cd",
+        "2cd19e0d1b437719c56e3ce4ce284a51197e5ae953d7f17220a26101fdfeedf9",
+        "8d3aa698e8aaa475e1ae5618d61ab7894ad7927d596fa624051052e209a3c956",
+        "17d7f75b35f66f8efca1467e9b41108083f54f28ee47752bb2c36e56399f4293",
+        "9163ae164d76a453eb2f04da7353c38ea1049ccb0e078ca5bab98ced233f7058",
+        "c6bc10a03f4ba9beb7e2563d2b22f03b4d9be676418e24ea6ace317c77a6b6bd",
+        "0dbc38ec8095d99e45588f170a63d63886a46b0756016a9d7d73ee2fdc7d4aec",
+        "4e7b010f66658fde256271955dc7c26343b4a003b05d1def40905e306ac21eda",
+        "7c5a0d91b8b89510c4cd6e43dac8f12bf480c40b17c20f5d3d58be6df45d1d09",
+        "812e7690aa6158139d1a28cf146367d9177fe59e60ec1a13a2019068c25c5656",
+        "92e6d525c3ee0d85cec1e3ff20aabeb816498726bded1856244faaff0c034117",
+        "d03db039f60df415660b4d0f476566fe90f259c654515a447c5bcf3f6f12ac28",
+        "a94007985988df76c86895f39c5f50aa9af0f182176e462914f24ba75dc154cf",
+        "d8b128ee65a39ba421f8f8792521400798665146245c455bf8ce71919353368e",
+        "bace5674040fb3e25bdecca2b1afb3ece7deb649f69043041df386dd43663b5b",
+        "297d583c4aa7df98a322e7caafe2c2858cb44a0a1b37dcb0c86cf2869dab1add",
+        "0ccf2f0995765828f6e6c5952e1d503df81228d40a8ac2ca26fa8ef79440b01c",
+        "7b827ca57f849a5182872df91244b1405e1a55d6c74ea6565d765b94188d54e3"
+      ],
+      "risks": [
+        "invalid_repair_input"
+      ],
+      "nextAction": "Diagnosis only: the regression boundary is identified, but no repair or verification was completed, so there is no reviewable patch. Generate a repair and run verification next.",
+      "evidence": {
+        "good": "88959de69002626ce506aefd3783d150d185f0b2",
+        "bad": "9575754ac190cf7bed5776b02f5616d549a6b112",
+        "culprit": "<redacted-culprit>",
+        "parent": "<redacted-parent>",
+        "candidates": [
+          "<redacted-culprit>"
+        ],
+        "probes": [
+          {
+            "commit": "88959de69002626ce506aefd3783d150d185f0b2",
+            "result": "good"
+          },
+          {
+            "commit": "88959de69002626ce506aefd3783d150d185f0b2",
+            "result": "good"
+          },
+          {
+            "commit": "9575754ac190cf7bed5776b02f5616d549a6b112",
+            "result": "bad"
+          },
+          {
+            "commit": "9575754ac190cf7bed5776b02f5616d549a6b112",
+            "result": "bad"
+          },
+          {
+            "commit": "75115a4acfc429a1ec50c31a69cabc2202b7c8fa",
+            "result": "good"
+          },
+          {
+            "commit": "f06788b9b26aa719f93ae4708f6eb3ab7352b0b0",
+            "result": "bad"
+          },
+          {
+            "commit": "<redacted-parent>",
+            "result": "good"
+          },
+          {
+            "commit": "<redacted-culprit>",
+            "result": "bad"
+          },
+          {
+            "commit": "<redacted-culprit>",
+            "result": "bad"
+          },
+          {
+            "commit": "<redacted-parent>",
+            "result": "good"
+          },
+          {
+            "commit": "8eb92073378960802a3d300349f42881abc30d69",
+            "result": "bad"
+          },
+          {
+            "commit": "875eeaa956d55353ad1c101d2a5f96610645cc12",
+            "result": "bad"
+          }
+        ],
+        "investigationMs": 148167,
+        "patch": null,
+        "checks": null,
+        "scan": null
+      }
+    }
+  ]
+}

@@ -22,6 +22,8 @@ coverage/
 /worktrees/
 /runs/*
 !/runs/rehearsals/
+!/runs/overnight-threejs-deep-01/
+!/runs/mixed-20261221-01/
 /reports/*
 *.log
 
