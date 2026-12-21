@@ -1,6 +1,6 @@
 # Kab Toota — non-UI integration plan
 
-Planning baseline: `main` at `405ef88`, Dec 20, 2026 (IST). This is a work order, not a record of completed tests. [PLAN.md](PLAN.md) §§10–15 define acceptance; [RUNTIME.md](RUNTIME.md), [BACKEND.md](BACKEND.md) and [cases/README.md](cases/README.md) describe existing components. No changes to `web/`. Keep the JSON/Markdown handoff usable without a dashboard.
+Planning baseline: `main` at `405ef88`, Dec 20, 2026 (IST). This is a work order, not a record of completed tests. [PLAN.md](PLAN.md) §§10–15 define acceptance; [RUNTIME.md](RUNTIME.md), [BACKEND.md](BACKEND.md) and [cases/README.md](../cases/README.md) describe existing components. No changes to `web/`. Keep the JSON/Markdown handoff usable without a dashboard.
 
 **First deliverable:** Omega runs `mustache-indented-partial-lambda` from a reviewed manifest, proves the culprit and passing parent, and produces a repair for human review with a failing-then-passing test, independent repro, suite, and matching target scan. Also show a case it refuses to certify. Only then scale to unattended operation.
 

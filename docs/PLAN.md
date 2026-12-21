@@ -113,21 +113,18 @@ For the tie-breaker, show a trace from Omega's diagnosis to Tirion's patch, the 
 
 ## 6. Proposed repo layout
 
-`kab-toota/` is the Git root. The shared plan and supporting Markdown now live under `docs/`. The original local snapshot and idea notes are not required to clone or use the project. Start private; only switch to public with explicit approval, in time for the event gate and submission.
+`kab-toota/` is the Git root. The shared plan and top-level handoff documents live under `docs/`; case, run and web documentation stays beside its files. The original local snapshot and idea notes are not required to clone or use the project. Start private; only switch to public with explicit approval, in time for the event gate and submission.
 
 ```
 night-shift/                    # working folder (not a repo)
 ├── PLAN.md
 ├── Night-Shift-2026-Ideas.md
 └── kab-toota/                   # GitHub repo, initially private
-    ├── docs/                 # shared plan and moved project documentation
+    ├── docs/                 # top-level project documentation
     │   ├── PLAN.md           # shared team plan
     │   ├── BACKEND.md
     │   ├── INTEGRATION.md
-    │   ├── RUNTIME.md
-    │   ├── cases/            # case documentation
-    │   ├── runs/             # rehearsal reports
-    │   └── web/README.md
+    │   └── RUNTIME.md
     ├── agents/
     │   ├── src/
     │   │   ├── runtime/      # Viren: queue, journal, events, budgets and recovery
