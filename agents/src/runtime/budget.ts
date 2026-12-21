@@ -1,4 +1,4 @@
-// Immutable, serializable spend ledger (PLAN.md §11, §13, §14).
+// Immutable, serializable spend ledger (docs/PLAN.md §11, §13, §14).
 //
 // Pure functions only: no disk, clock or network. Callers commit the returned
 // snapshot through the journal. All amounts are integer micro-dollars.

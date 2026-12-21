@@ -1,4 +1,4 @@
-// Durable single-writer snapshot journal (PLAN.md §13).
+// Durable single-writer snapshot journal (docs/PLAN.md §13).
 //
 // Layout: <stateDir>/<runId>/{journal.json, lock, journal.json.<token>.tmp}
 //

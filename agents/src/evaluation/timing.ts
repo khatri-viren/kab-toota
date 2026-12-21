@@ -1,7 +1,7 @@
 import { z } from "zod";
 import { id } from "../../../contracts/index.js";
 
-/** PLAN.md §14: minimum measured serial work before an overnight launch, excluding reserve. */
+/** docs/PLAN.md §14: minimum measured serial work before an overnight launch, excluding reserve. */
 export const LAUNCH_THRESHOLD_MINUTES = 420;
 
 export const CaseTiming = z.strictObject({

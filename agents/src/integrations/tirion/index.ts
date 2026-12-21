@@ -1,5 +1,5 @@
 /**
- * Narrow headless Tirion adapter for the Fixer (PLAN.md §11).
+ * Narrow headless Tirion adapter for the Fixer (docs/PLAN.md §11).
  *
  * Runs `tirion --mode ask --prompt ... --format result-json` once inside an already isolated,
  * trusted demo workspace and returns the model's answer as TEXT (a patch proposal). It never edits

@@ -24,7 +24,7 @@ export const PERMISSIVE_LICENSES = [
   "Unlicense",
 ] as const;
 
-/** Observed minimum interval, PLAN.md admission checklist. */
+/** Observed minimum interval, docs/PLAN.md admission checklist. */
 export const MIN_INTERVAL = 4;
 /** Above this the interval is allowed but flagged: it sizes the investigation time. */
 export const LONG_INTERVAL = 60;

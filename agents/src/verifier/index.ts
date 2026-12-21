@@ -1,5 +1,5 @@
 /**
- * Verifier (PLAN.md §11-13). Fail closed: anything not positively proven is never certified.
+ * Verifier (docs/PLAN.md §11-13). Fail closed: anything not positively proven is never certified.
  *
  * `verifyPatch` rechecks the Fixer's proposal against the known-bad base, rechecks the hashes and
  * shape of the two private unified diffs, then drives injected trusted callbacks in a fixed order:

@@ -1,5 +1,5 @@
 /**
- * Fixer proposal engine (PLAN.md §11-12). Pure and offline: builds a read-only model request and
+ * Fixer proposal engine (docs/PLAN.md §11-12). Pure and offline: builds a read-only model request and
  * turns the model's answer into a PatchProposal plus two separate unified diffs.
  *
  * The model returns only JSON `{source, test}`: for each of the two exact files the caller approved,

@@ -52,7 +52,7 @@ npm ci
 npm run check
 ```
 
-`npm start` invokes the built CLI (`dist/agents/src/cli/index.js`), so build before the first run, for example with `npm run build`. Live diagnosis runs only the Investigator and Bisector for reviewed manifests in [`cases/`](cases/README.md); it does not invoke a model, Fixer, verifier, scanner or upload by default. It needs Docker on a local socket, the manifest's pinned image, and a full bare mirror at `agents/state/mirrors/<caseId>.git`. Prepare the permitted case and mirror separately; the CLI does not clone repositories or prefetch dependencies. Target code runs in the configured isolated containers.
+`npm start` invokes the built CLI (`dist/agents/src/cli/index.js`), so build before the first run, for example with `npm run build`. Live diagnosis runs only the Investigator and Bisector for reviewed manifests in [`cases/`](docs/cases/README.md); it does not invoke a model, Fixer, verifier, scanner or upload by default. It needs Docker on a local socket, the manifest's pinned image, and a full bare mirror at `agents/state/mirrors/<caseId>.git`. Prepare the permitted case and mirror separately; the CLI does not clone repositories or prefetch dependencies. Target code runs in the configured isolated containers.
 
 For example, the case ID below is in the manifest `cases/mustache-indented-partial-lambda.json`. From the repository root:
 
@@ -105,7 +105,7 @@ npm start -- audit mustache-diagnosis-01
 
 Audit reads `events.jsonl` and the JSON report from those locations. Its structural criteria include at least six uninterrupted hours, no event gap over 30 minutes, and required stage evidence. Its `eligibleForHumanReview` result means only that the exports are internally consistent against those criteria; it does not verify the actual diagnosis, artifacts, costs, permissions or claims. In particular, this diagnosis-only flow lacks fixer and verifier stages, so it cannot pass the audit's full repair-stage requirement. Audit output is not certification, and no completed certification is claimed.
 
-The standalone `node dist/agents/src/investigator/main.js run <caseId> --run <runId>` remains available for one-case investigation without Omega. See [`cases/README.md`](cases/README.md) for manifest and mirror preparation, and `agents/state/results/<runId>/` for its result. Only the expected failure signature counts as bad; unrelated failures, broken builds and timeouts are skips. Bisecting follows the first-parent line, so a culprit can be a merge commit.
+The standalone `node dist/agents/src/investigator/main.js run <caseId> --run <runId>` remains available for one-case investigation without Omega. See [`cases/README.md`](docs/cases/README.md) for manifest and mirror preparation, and `agents/state/results/<runId>/` for its result. Only the expected failure signature counts as bad; unrelated failures, broken builds and timeouts are skips. Bisecting follows the first-parent line, so a culprit can be a merge commit.
 
 Scoring is blind. Freeze the results first; only then can the answer key be opened:
 
@@ -117,10 +117,10 @@ node dist/agents/src/evaluation/main.js score predictions.json <answerKey>
 ## Actual work remaining
 
 - Qualify and measure the primary and reserve queues. Target at least 420 minutes of measured primary work plus 180 reserve minutes before launching an unattended run. If no useful case remains, the runner finishes rather than waiting out the clock.
-- Exercise interruption and recovery under a separate run ID, and require a matched passing analysis for the authorized Mustache candidate before launch. A recovery run must not count as uninterrupted overnight evidence. See the [verification and reporting backend](BACKEND.md).
-- Confirm the event gate with organizers and recheck the [product scan](https://sonarcloud.io/dashboard?id=khatri-viren_kab-toota&branch=main) on the final submission SHA. See [reviewed PR scans](BACKEND.md#product-ci-setup) for how to run Sonar from `main`. A passing product scan is not a live target scan or a qualifying overnight run.
+- Exercise interruption and recovery under a separate run ID, and require a matched passing analysis for the authorized Mustache candidate before launch. A recovery run must not count as uninterrupted overnight evidence. See the [verification and reporting backend](docs/BACKEND.md).
+- Confirm the event gate with organizers and recheck the [product scan](https://sonarcloud.io/dashboard?id=khatri-viren_kab-toota&branch=main) on the final submission SHA. See [reviewed PR scans](docs/BACKEND.md#product-ci-setup) for how to run Sonar from `main`. A passing product scan is not a live target scan or a qualifying overnight run.
 
-See the [runtime handoff](RUNTIME.md) for integration gates and the [team plan](PLAN.md) for milestones. Keep synthetic output clearly distinguished from real evidence.
+See the [runtime handoff](docs/RUNTIME.md) for integration gates and the [team plan](docs/PLAN.md) for milestones. Keep synthetic output clearly distinguished from real evidence.
 
 ## Development
 
@@ -142,4 +142,4 @@ Do not commit credentials, private checkpoints, raw target output, or unreviewed
 
 [Apache License 2.0](LICENSE)
 
-The project is built with Tirion. [PLAN.md](PLAN.md) records milestones and submission requirements.
+The project is built with Tirion. [PLAN.md](docs/PLAN.md) records milestones and submission requirements.

@@ -1,6 +1,6 @@
 # Runtime handoff
 
-Use [PLAN.md](PLAN.md) §§11–15 for acceptance criteria and [README.md](README.md) for commands. This is Viren's implementation checklist. Keep automated tests offline. No demo or preflight output counts toward the overnight run.
+Use [PLAN.md](PLAN.md) §§11–15 for acceptance criteria and [README.md](../README.md) for commands. This is Viren's implementation checklist. Keep automated tests offline. No demo or preflight output counts toward the overnight run.
 
 ## What works on this branch
 

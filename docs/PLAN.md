@@ -28,7 +28,7 @@ There are five agents. They run on Omega.
 - **If behind on Dec 20:** narrow to one compatible family of repos or a permitted sample app with real history. Prioritize stable cases, the repair loop, recovery and a readable JSON/Markdown handover. Cut hosted deployment, live updates, rich history and visual polish before cutting verification. A diagnosis-only case is useful, but don't present it as a verified fix.
 - **Not in scope:** arbitrary remote commands, inferring repros from issue text, supporting every language, autonomous upstream PRs or merges. No need for a distributed scheduler.
 
-The original idea notes stay outside this repo. Keep the [README](README.md) self-contained so judges can run the project without reading the plan.
+The original idea notes stay outside this repo. Keep the [README](../README.md) self-contained so judges can run the project without reading the plan.
 
 ## 2. Who owns what
 
@@ -113,14 +113,21 @@ For the tie-breaker, show a trace from Omega's diagnosis to Tirion's patch, the 
 
 ## 6. Proposed repo layout
 
-`kab-toota/` is the Git root. Maintain the shared plan here. The original local snapshot and idea notes are not required to clone or use the project. Start private; only switch to public with explicit approval, in time for the event gate and submission.
+`kab-toota/` is the Git root. The shared plan and supporting Markdown now live under `docs/`. The original local snapshot and idea notes are not required to clone or use the project. Start private; only switch to public with explicit approval, in time for the event gate and submission.
 
 ```
 night-shift/                    # working folder (not a repo)
 ├── PLAN.md
 ├── Night-Shift-2026-Ideas.md
 └── kab-toota/                   # GitHub repo, initially private
-    ├── PLAN.md               # shared team plan
+    ├── docs/                 # shared plan and moved project documentation
+    │   ├── PLAN.md           # shared team plan
+    │   ├── BACKEND.md
+    │   ├── INTEGRATION.md
+    │   ├── RUNTIME.md
+    │   ├── cases/            # case documentation
+    │   ├── runs/             # rehearsal reports
+    │   └── web/README.md
     ├── agents/
     │   ├── src/
     │   │   ├── runtime/      # Viren: queue, journal, events, budgets and recovery

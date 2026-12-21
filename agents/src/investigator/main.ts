@@ -13,7 +13,7 @@ import { createEngine } from "./engine.js";
 const USAGE =
   "Usage: node dist/agents/src/investigator/main.js run|prefetch|suite <caseId> --run <runId> " +
   "[--repo <path>] [--cases <dir>] [--state <dir>] (--cases and --state inside the working directory)";
-/** PLAN.md §11. Applies to each invocation; the overnight runtime keeps its own deadline. */
+/** docs/PLAN.md §11. Applies to each invocation; the overnight runtime keeps its own deadline. */
 const CASE_BUDGET_MS = 90 * 60 * 1000;
 
 function parse() {

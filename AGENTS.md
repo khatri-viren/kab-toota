@@ -1,6 +1,6 @@
 # Kab Toota
 
-Use `PLAN.md` for acceptance criteria and `README.md` for working commands. From the repository root use `npm ci`, then `npm run check`. Keep the root lockfile and the `@future-agi/omega-*` scope. Do not initialize another Omega project here.
+Use `docs/PLAN.md` for acceptance criteria and `README.md` for working commands. From the repository root use `npm ci`, then `npm run check`. Keep the root lockfile and the `@future-agi/omega-*` scope. Do not initialize another Omega project here.
 
 - Viren: `agents/src/runtime`, `cli`, `fixer`, `integrations/tirion`, shared configuration and dependency coordination.
 - Aditya: `investigator`, `bisector`, `execution`, `git`, `evaluation` and `cases/`.

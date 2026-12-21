@@ -1,5 +1,5 @@
 /**
- * Live Fixer input bridge (INTEGRATION.md B1). Reads the two approved files for a repair from a
+ * Live Fixer input bridge (docs/INTEGRATION.md B1). Reads the two approved files for a repair from a
  * local bare mirror at the case's pinned `bad` commit and nothing else.
  *
  * The bytes come from a restricted history reopened with `openHistory`: Git ignores the mirror's

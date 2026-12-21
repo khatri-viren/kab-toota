@@ -1,5 +1,5 @@
 /**
- * Opt-in `RepairDriver` factory around the headless Tirion client (PLAN.md §11, §13).
+ * Opt-in `RepairDriver` factory around the headless Tirion client (docs/PLAN.md §11, §13).
  *
  * Opt-in only: the explicit `live --repair` CLI flags or code; no environment variable or default
  * reaches it. It never builds a
