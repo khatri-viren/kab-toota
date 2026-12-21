@@ -31,10 +31,10 @@ Interval size is the number of first-parent commits in `good..bad`. An admissibl
 | `underscore-shuffle-string`        | `_.shuffle()` returns a string unchanged                                       | jashkenas/underscore | MIT     | 203                                                |
 | `underscore-empty-count-reserve`   | `_.first([], n)` and `_.last([], n)` return `undefined` with an explicit count | jashkenas/underscore | MIT     | 203 (**reserve only; shares the shuffle bracket**) |
 | `threejs-extrude-missing-caps`     | Extruded rounded shapes have no top and bottom cap triangles                   | mrdoob/three.js      | MIT     | 151                                                |
-| `threejs-linesegment-raycast-index` | Raycasting a `LineSegments` object reports the wrong segment index             | mrdoob/three.js      | MIT     | 14                                                 |
+| `threejs-linesegment-raycast-index` | Raycasting a `LineSegments` object reports the wrong segment index             | mrdoob/three.js      | MIT     | 142                                                |
 | `luxon-duration-minus`             | Subtracting an elapsed duration from a warranty returns the wrong remainder    | moment/luxon         | MIT     | 17                                                 |
 
-Measured on Dec 19–20, 2026 with Docker Desktop on an 8 GB Mac. Times cover investigation only, not repair, suites or analysis. Use them with `projectTiming` in `agents/src/evaluation/timing.ts` to size a queue.
+Measured on Dec 19–21, 2026 with Docker Desktop on an 8 GB Mac. The LineSegments row is from a fresh qualification run on Dec 21; the other rows are earlier measurements. Times cover investigation only, not repair, suites or analysis. Use them with `projectTiming` in `agents/src/evaluation/timing.ts` to size a queue.
 
 | Case                               | Sandboxed repro runs | Investigation time |
 | ---------------------------------- | -------------------- | ------------------ |
@@ -42,6 +42,7 @@ Measured on Dec 19–20, 2026 with Docker Desktop on an 8 GB Mac. Times cover in
 | `mustache-indented-partial-lambda` | 12                   | 15.5 s             |
 | `underscore-shuffle-string`        | 16                   | 19.4 s             |
 | `threejs-extrude-missing-caps`     | 17                   | 411.7 s            |
+| `threejs-linesegment-raycast-index` | 15                  | 404.0 s            |
 | `luxon-duration-minus`             | not recorded         | 140.1 s            |
 
 Why each is admissible:
