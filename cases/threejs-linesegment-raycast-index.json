@@ -1,0 +1,13 @@
+{
+  "schemaVersion": 1,
+  "caseId": "threejs-linesegment-raycast-index",
+  "repository": "https://github.com/mrdoob/three.js.git",
+  "good": "2ff77e4b335e31c108aac839a07401664998c730",
+  "bad": "a2e9ee8204b67f9dca79f48cf620a34a05aa8126",
+  "runtime": "node@24.8.0",
+  "build": ["node", "--check", "src/objects/Line.js"],
+  "repro": ["node", "/case/repro.mjs"],
+  "suite": ["npm", "run", "test-unit"],
+  "failureSignature": "REPRO_LINESEGMENT_RAYCAST_INDEX",
+  "timeoutMs": 180000
+}

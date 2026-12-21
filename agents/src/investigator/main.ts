@@ -7,10 +7,11 @@ import { id } from "../../../contracts/index.js";
 import { caseFilesDir, loadCase } from "../evaluation/cases.js";
 import { createDockerExecutor, type DockerExecutorOptions } from "../execution/executor.js";
 import { within } from "../execution/files.js";
+import { qualifySuite } from "../evaluation/suite.js";
 import { createEngine } from "./engine.js";
 
 const USAGE =
-  "Usage: node dist/agents/src/investigator/main.js run|prefetch <caseId> --run <runId> " +
+  "Usage: node dist/agents/src/investigator/main.js run|prefetch|suite <caseId> --run <runId> " +
   "[--repo <path>] [--cases <dir>] [--state <dir>] (--cases and --state inside the working directory)";
 /** PLAN.md §11. Applies to each invocation; the overnight runtime keeps its own deadline. */
 const CASE_BUDGET_MS = 90 * 60 * 1000;
@@ -26,7 +27,7 @@ function parse() {
     },
   });
   const [action, caseId, ...extra] = positionals;
-  if ((action !== "run" && action !== "prefetch") || extra.length > 0) throw new Error(USAGE);
+  if ((action !== "run" && action !== "prefetch" && action !== "suite") || extra.length > 0) throw new Error(USAGE);
   return {
     action,
     caseId: id.parse(caseId),
@@ -62,6 +63,22 @@ async function main(): Promise<void> {
       throw new Error("Prefetching does not read the repository");
     });
     console.log(JSON.stringify(await executor.prefetchDependencies(manifest, context)));
+    return;
+  }
+
+  if (action === "suite") {
+    const executor = await createExecutor(async () => {
+      throw new Error("Suite qualification uses only the reviewed bad-commit archive");
+    });
+    const evidence = await qualifySuite({
+      manifest,
+      mirror: join(stateDir, "mirrors", `${caseId}.git`),
+      stateDir,
+      repoRoot: process.cwd(),
+      context,
+      executor,
+    });
+    console.log(JSON.stringify(evidence));
     return;
   }
 

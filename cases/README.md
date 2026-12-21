@@ -31,6 +31,7 @@ Interval size is the number of first-parent commits in `good..bad`. An admissibl
 | `underscore-shuffle-string`        | `_.shuffle()` returns a string unchanged                                       | jashkenas/underscore | MIT     | 203                                                |
 | `underscore-empty-count-reserve`   | `_.first([], n)` and `_.last([], n)` return `undefined` with an explicit count | jashkenas/underscore | MIT     | 203 (**reserve only; shares the shuffle bracket**) |
 | `threejs-extrude-missing-caps`     | Extruded rounded shapes have no top and bottom cap triangles                   | mrdoob/three.js      | MIT     | 151                                                |
+| `threejs-linesegment-raycast-index` | Raycasting a `LineSegments` object reports the wrong segment index             | mrdoob/three.js      | MIT     | 14                                                 |
 | `luxon-duration-minus`             | Subtracting an elapsed duration from a warranty returns the wrong remainder    | moment/luxon         | MIT     | 17                                                 |
 
 Measured on Dec 19–20, 2026 with Docker Desktop on an 8 GB Mac. Times cover investigation only, not repair, suites or analysis. Use them with `projectTiming` in `agents/src/evaluation/timing.ts` to size a queue.
@@ -51,9 +52,10 @@ Why each is admissible:
 - **`underscore-shuffle-string`:** the documented result is a shuffled array. The interval is longer than the usual 15-60 commits. The repro shuffles 26 characters five times, so a chance match is negligible.
 - **`underscore-empty-count-reserve` (reserve only):** on an empty array with an explicit count, `_.first()` and `_.last()` should return `[]`. It shares the exact 1.8.3-to-1.9.0 bracket with `underscore-shuffle-string`, so it is a reserve, not a distinct investigation-time contribution.
 - **`threejs-extrude-missing-caps`:** a rounded 2D shape extruded without beveling must include triangles at both end planes; the CPU-only repro inspects geometry indices and triangle coverage. The issue was acknowledged as a bug by the project maintainers.
+- **`threejs-linesegment-raycast-index`:** a ray hitting the second disjoint segment must report that segment's index, not its vertex offset. The case package pins the upstream unit-test dependencies; see its public [`QUALIFICATION.txt`](threejs-linesegment-raycast-index/QUALIFICATION.txt) for the current qualification status.
 - **`luxon-duration-minus`:** the documented regression is exercised by Luxon's Duration and DateTime-diff suites, with `TZ=America/New_York` set explicitly for the legacy tests. The suite is scoped to those files because the full upstream suite has unrelated locale/ICU failures on Node 24.
 
-The `suite` commands call each project's test runner directly and leave out lint. Underscore's also preloads `node-global.cjs`, which restores a global that current Node no longer has. Suites pass at `bad`; older commits can have unrelated failures on Node 24, so do not use the suite to judge them.
+The `suite` commands call each project's test runner directly and leave out lint. Underscore's also preloads `node-global.cjs`, which restores a global that current Node no longer has. Suites pass at `bad`; older commits can have unrelated failures on Node 24, so do not use the suite to judge them. To qualify a suite at the reviewed bad endpoint only (without an investigation or repro run), use `node dist/agents/src/investigator/main.js suite <caseId> --run <runId>` after prefetching dependencies. This runs the declared suite in Docker against only `bad` and writes minimal private evidence under ignored `agents/state/qualification/`; it does not make a case eligible or establish boundary labels.
 
 ## Offline qualification batch
 

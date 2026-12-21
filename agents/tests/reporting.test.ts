@@ -36,6 +36,50 @@ describe("reporting", () => {
     expect(md).toContain("distinct from the product's event gate");
     expect(md).toContain("test `synthetic-test`");
   });
+  it("renders a compact deep-history timeline without implying coverage of gaps", () => {
+    const report = synthetic("run-timeline").MorningReport;
+    const base = report.cases[0];
+    if (!base.evidence) throw new Error("Expected case evidence");
+    const from = "1".repeat(40);
+    const to = "3".repeat(40);
+    const md = renderMarkdown({
+      ...report,
+      synthetic: false,
+      cases: [
+        {
+          ...base,
+          evidence: {
+            ...base.evidence,
+            history: {
+              mode: "deep",
+              maxRevisions: 10,
+              budgetMs: 1000,
+              stopped: "time_budget",
+              revisions: 10,
+              tested: 4,
+              good: 2,
+              bad: 1,
+              skipped: 1,
+              errored: 0,
+              untested: 6,
+              exhaustive: false,
+              transitions: [{ from, to, direction: "break", between: 2, adjacent: false }],
+              gaps: [{ after: from, before: to, untested: 2 }],
+              gapCount: 2,
+            },
+          },
+        },
+      ],
+    });
+    expect(md).toContain("Investigation timeline (probe sequence; not to scale)");
+    expect(md).toContain(
+      "✓ `1111111111111111111111111111111111111111` ──▶ ✗ `3333333333333333333333333333333333333333`",
+    );
+    expect(md).toContain("Investigation timeline (observed transitions; not to scale)");
+    expect(md).toContain(`\`${from}\` ── break (uncertain; 2 revisions between) ──▶ \`${to}\``);
+    expect(md).toContain("Untested gaps: 2 (6 revisions untested in total).");
+    expect(md).toContain("does not imply that untested revisions were judged");
+  });
   it("escapes untrusted markup and renders unknown cost and minimal legacy cases", () => {
     const report = {
       ...synthetic("run-escape").MorningReport,

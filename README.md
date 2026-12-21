@@ -37,25 +37,37 @@ npm start -- preflight <run-id> --claude-plan <reservationMicros>
 
 `--chatgpt` pins GPT-6 Luna; `--claude-plan` pins Claude Sonnet 5.5. The preflight uses account quota for one synthetic prompt, denies tools and never falls back to another model. The reservation is local bookkeeping, **not** a provider billing cap. A successful proposal is still `unverified`, with `costMicros: null` until billing can be reconciled. The two diffs stay in the private journal under `agents/state/preflight/<run-id>/`. No target code is executed.
 
-A live ChatGPT OAuth check produced separate test and implementation diffs for the synthetic addition example. The Claude route has only been mock-tested. Neither is qualifying evidence.
+A later live `claude-plan` run (`overnight-mustache-repair-04`) completed all five stages on the first proposal: the baseline passed, the regression test failed before the fix and passed after it, and the independent reproduction, suite and matching target Sonar gate passed. Its report marked the patch `ready_for_review`; human review remained open. The one model call was estimated at $0.25 with usage unresolved, so actual charge is unknown. This is evidence for that Mustache repair only, not proof of a six-hour run or qualifying submission evidence. The separate ChatGPT OAuth check remains a synthetic preflight, not repair evidence.
 
 ## Live diagnosis CLI and audit
 
-This CLI runs only the Investigator and Bisector for reviewed manifests in [`cases/`](cases/README.md); it does not invoke a model, Fixer, verifier, scanner or upload by default. It needs Docker on a local socket, the manifest's pinned image, and a full bare mirror at `agents/state/mirrors/<caseId>.git`. Prepare the permitted case and mirror separately; the CLI does not clone repositories or prefetch dependencies. Target code runs in the configured isolated containers.
+### Clean clone setup
 
-For example, the case ID below is in the manifest `cases/mustache-indented-partial-lambda.json`. From this directory, after dependencies are installed and the CLI is built:
+Clone this repository and install the locked workspace dependencies. These commands build and test the project; they do not start a live target run:
 
 ```sh
-npm run build
+git clone https://github.com/khatri-viren/kab-toota.git
+cd kab-toota
+npm ci
+npm run check
+```
+
+`npm start` invokes the built CLI (`dist/agents/src/cli/index.js`), so build before the first run, for example with `npm run build`. Live diagnosis runs only the Investigator and Bisector for reviewed manifests in [`cases/`](cases/README.md); it does not invoke a model, Fixer, verifier, scanner or upload by default. It needs Docker on a local socket, the manifest's pinned image, and a full bare mirror at `agents/state/mirrors/<caseId>.git`. Prepare the permitted case and mirror separately; the CLI does not clone repositories or prefetch dependencies. Target code runs in the configured isolated containers.
+
+For example, the case ID below is in the manifest `cases/mustache-indented-partial-lambda.json`. From the repository root:
+
+```sh
 npm start -- live mustache-diagnosis-01 mustache-indented-partial-lambda
 ```
 
-Use a fresh, unique run ID. Optionally use `--stop-after investigator`, `--stop-after bisector`, or `--stop-after scribe` to pause at a stage. Resume an interrupted or intentionally paused run using the same ID, ordered case list, reserve list and target window, adding `--resume`; do not start a second writer for the same run. For a queue with a reserve case, set a positive selection window (minutes):
+Use a fresh, unique run ID. Optionally use `--stop-after investigator`, `--stop-after bisector`, or `--stop-after scribe` to pause at a stage. To stop an active run, send SIGINT (Ctrl-C) or SIGTERM and wait for the process to exit and clean up. Resume an interrupted or intentionally paused run using the same run ID and exactly the same ordered case list, reserve list and target window, adding `--resume`; do not start a second writer for the same run. For a queue with a reserve case, set a positive selection window (minutes):
 
 ```sh
 npm start -- live mustache-queue-01 mustache-indented-partial-lambda --reserve underscore-shuffle-string --target-minutes 120
 npm start -- live mustache-queue-01 mustache-indented-partial-lambda --reserve underscore-shuffle-string --target-minutes 120 --resume
 ```
+
+The `.md` report is the human-readable view and the `.json` file is the structured report. Live reports are written to `agents/state/live/<run-id>/reports/<run-id>.md` and `.json`; a clean clone will not contain these private, run-specific artifacts until a run completes. Open the Markdown file locally, for example `less agents/state/live/<run-id>/reports/<run-id>.md`, and use `npm start -- audit <run-id>` for the separate read-only structural audit. Review and sanitize any output before sharing it.
 
 `--target-minutes` is the window for selecting queued cases, not a hard total-run deadline; a selected reserve case is allowed to finish after the window. Each active case has a 90-minute deadline, and an expired investigation may be unresolved. SIGINT/SIGTERM requests cancellation and cleanup. Wait for the process to exit before resuming. If state is corrupt, inputs/fingerprint changed, or another process holds the journal lock, stop and inspect private state rather than deleting it or starting over with that ID. A new ID starts a new run, not a continuation.
 
@@ -124,7 +136,7 @@ These tests never need Docker or a network. `KAB_DOCKER=1 npx vitest run docker 
 
 ## Privacy
 
-Do not commit credentials, private checkpoints, raw target output, or unreviewed evidence. Keep secrets in local environment/configuration only; `.env` files other than `.env.example`, `agents/state/`, run logs, and report output are ignored. Use only repositories you are authorized to inspect, and review and sanitize any artifacts before sharing them. Keep this repository private until explicitly authorized to publish.
+Do not commit credentials, private checkpoints, raw target output, or unreviewed evidence. Keep secrets in local environment/configuration only; `.env` files other than `.env.example`, `agents/state/`, run logs, and report output are ignored. Use only repositories you are authorized to inspect, and review and sanitize any artifacts before sharing them. At the 21 December 2026 readiness assessment, the GitHub repository was public under the Apache 2.0 license. Visibility may change; verify the current repository page rather than treating this snapshot as a live status check. Public source does not make local state public: keep credentials, private checkpoints, raw target output and unreviewed evidence out of commits and review/sanitize artifacts before sharing.
 
 ## License
 

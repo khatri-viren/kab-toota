@@ -277,15 +277,21 @@ describe("submission", () => {
     expect(error.message).not.toContain(root);
   });
 
-  it("never uploads again after an intent without a receipt", async () => {
-    const { scanner } = setup({ docker: fakeDocker(3) });
+  it("does not replay an uncertain baseline upload after the scanner is reconstructed", async () => {
+    const docker = fakeDocker(3);
+    const { scanner, options } = setup({ docker });
     const first = expected();
     const key = submissionKey(first);
     // The baseline itself fails uncertainly: the candidate was certainly not sent.
     await expect(scanner.submit(first, key, context())).rejects.toBeInstanceOf(SubmissionDenied);
     expect(runs()).toHaveLength(1);
-    // The baseline intent is never replayed, for any candidate on this base.
-    await expect(scanner.submit(first, key, context())).rejects.toBeInstanceOf(SubmissionDenied);
+
+    // A fresh adapter models process restart. Even when Docker would now succeed, the durable
+    // baseline intent without a receipt means the upload outcome is unknown and cannot be replayed.
+    writeFileSync(join(root, "fake", "config.json"), JSON.stringify({ exit: 0, tokenHash: "" }));
+    const resumed = createSonarScanner(options);
+    await expect(resumed.lookup(first, key, context())).resolves.toBeNull();
+    await expect(resumed.submit(first, key, context())).rejects.toBeInstanceOf(SubmissionDenied);
     expect(runs()).toHaveLength(1);
   });
 

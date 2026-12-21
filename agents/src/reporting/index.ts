@@ -36,6 +36,33 @@ function check(name: string, value: string | undefined): string {
   return `${name}: ${value ?? "Not recorded"}`;
 }
 
+function historyTimeline(
+  history: NonNullable<MorningReport["cases"][number]["evidence"]>["history"],
+): string[] {
+  if (!history) return [];
+  const lines = [
+    "",
+    "#### Investigation timeline (observed transitions; not to scale)",
+    "",
+    "Each arrow joins judged revisions; it does not imply that untested revisions were judged.",
+  ];
+  if (history.transitions.length) {
+    for (const transition of history.transitions) {
+      const spacing = transition.adjacent
+        ? "adjacent"
+        : `uncertain; ${transition.between} revisions between`;
+      lines.push(
+        `- ${code(transition.from)} ── ${transition.direction} (${spacing}) ──▶ ${code(transition.to)}`,
+      );
+    }
+  } else lines.push("- No judged transitions recorded.");
+  if (history.gapCount > 0)
+    lines.push(
+      `- Untested gaps: ${history.gapCount} (${history.untested} revisions untested in total).`,
+    );
+  return lines;
+}
+
 export function renderMarkdown(report: MorningReport): string {
   const r = MorningReportSchema.parse(report);
   const lines = [
@@ -81,12 +108,19 @@ export function renderMarkdown(report: MorningReport): string {
         "#### Probe results",
         "",
       );
-      if (e.probes.length)
+      if (e.probes.length) {
         for (const p of e.probes)
           lines.push(
             `- ${code(p.commit)} — **${p.result}**${p.skipReason ? ` (${p.skipReason})` : ""}`,
           );
-      else lines.push("No probe results recorded.");
+        const marker = { good: "✓", bad: "✗", skip: "?" } as const;
+        lines.push(
+          "",
+          "#### Investigation timeline (probe sequence; not to scale)",
+          "",
+          e.probes.map((probe) => `${marker[probe.result]} ${code(probe.commit)}`).join(" ──▶ "),
+        );
+      } else lines.push("No probe results recorded.");
       if (e.history) {
         const h = e.history;
         lines.push(
@@ -107,6 +141,7 @@ export function renderMarkdown(report: MorningReport): string {
           );
         if (h.gapCount > h.gaps.length)
           lines.push(`- ${h.gapCount - h.gaps.length} smaller gaps not listed`);
+        lines.push(...historyTimeline(h));
       }
       lines.push("", "#### Patch references", "");
       if (e.patch)

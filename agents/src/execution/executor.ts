@@ -88,6 +88,8 @@ export interface DockerExecutor extends Executor {
     context: JobContext,
     input?: DependencyInput,
   ): Promise<{ digest: string; cached: boolean }>;
+  /** Reports whether locked dependencies are already available without downloading anything. */
+  hasPrefetchedDependencies(manifest: RegressionCase): Promise<boolean>;
   /**
    * Removes containers and temporary files left by a killed controller, and returns the number of
    * containers. Only call it once that controller is gone.
@@ -497,6 +499,12 @@ export async function createDockerExecutor(
       }
       await atomicWrite(dependencyLink(manifest, image), key);
       return { digest: key, cached };
+    },
+
+    async hasPrefetchedDependencies(candidate) {
+      const manifest = checkManifest(candidate);
+      const image = await imageFor(manifest);
+      return (await dependenciesFor(manifest, image)) !== null;
     },
 
     async reapOrphans(runId) {
