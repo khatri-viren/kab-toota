@@ -14,7 +14,7 @@ Run from this directory. Node 24.8.0 (`.nvmrc`), npm 11.6.0.
 
 ```sh
 npm ci                                             # install; use the root lockfile
-npm run check                                      # typecheck, lint, tests, build (agents and contracts)
+npm run check                                      # typecheck, lint and build agents and contracts; run all tests
 npx vitest run agents/tests/verifier.test.ts       # one test file
 npm run coverage                                   # the LCOV report SonarQube reads
 npm start -- demo <run-id>                         # offline synthetic demo; build first, use a new ID
@@ -23,7 +23,9 @@ npm run --workspace web typecheck
 npm run --workspace web build
 ```
 
-`npm run check` doesn't cover `web/`. After changing the website, run its typecheck and build too.
+`npm run check` runs the website's tests but doesn't typecheck or build it. After changing `web/`, run its typecheck and build too.
+
+Website tests live in `web/tests/`. They run the real components against the stand-in browser in `web/tests/support/browser.ts`, which must be imported before any component.
 
 Docker tests are skipped by default. `KAB_DOCKER=1 npx vitest run docker --no-file-parallelism` runs them and needs Docker.
 
