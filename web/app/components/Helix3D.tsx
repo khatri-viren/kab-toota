@@ -265,7 +265,7 @@ export function Helix3D({ step }: { step: number }) {
         renderer.domElement.remove();
       };
       if (disposed) cleanup();
-    })();
+    })().catch((error: unknown) => console.error("Helix scene failed", error));
 
     return () => {
       disposed = true;

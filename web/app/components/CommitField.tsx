@@ -533,7 +533,7 @@ export function CommitField() {
         renderer.domElement.remove();
       };
       if (disposed) cleanup();
-    })();
+    })().catch((error: unknown) => console.error("Commit field scene failed", error));
 
     return () => {
       disposed = true;

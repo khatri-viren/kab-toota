@@ -163,8 +163,9 @@ function field(header: Buffer, from: number, length: number): string {
 function entryName(header: Buffer): string {
   const name = field(header, 0, 100);
   const prefix = header.toString("latin1", 257, 262) === "ustar" ? field(header, 345, 155) : "";
-  const full = prefix ? `${prefix}/${name}` : name;
-  return full.replace(/^(\.\/)+/, "").replace(/\/+$/, "");
+  let full = (prefix ? `${prefix}/${name}` : name).replace(/^(\.\/)+/, "");
+  while (full.endsWith("/")) full = full.slice(0, -1);
+  return full;
 }
 
 function seal(header: Buffer): Buffer {

@@ -102,10 +102,11 @@ export function testFailureExcerpt(output: string): string | undefined {
     }
     break;
   }
-  for (const line of lines) {
-    const message = /^\s*(?:AssertionError(?:\s+\[[^\]]+\])?|Error):\s*(.{1,512})\s*$/.exec(line);
+  for (const raw of lines) {
+    const line = raw.trim();
+    const message = /^(?:AssertionError(?:\s+\[[^\]]+\])?|Error):\s*(\S.{0,511})$/.exec(line);
     if (!assertion && message) assertion = message[1];
-    const field = /^\s*(expected|actual):\s*(.{1,512})\s*$/.exec(line);
+    const field = /^(expected|actual):\s*(\S.{0,511})$/.exec(line);
     if (field?.[1] === "expected" && !expected) expected = field[2];
     if (field?.[1] === "actual" && !actual) actual = field[2];
   }

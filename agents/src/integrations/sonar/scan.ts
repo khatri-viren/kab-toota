@@ -143,7 +143,7 @@ export async function checkTreeTar(path: string, maxBytes = MAX_TREE_BYTES): Pro
         return;
       }
       const field = (start: number, length: number) =>
-        header.toString("latin1", start, start + length).replace(/\0[\s\S]*$/, "");
+        header.toString("latin1", start, start + length).split("\0", 1)[0];
       const size = Number.parseInt(field(124, 12).trim() || "0", 8);
       const type = String.fromCharCode(header[156]);
       if (!Number.isSafeInteger(size) || size < 0) {
