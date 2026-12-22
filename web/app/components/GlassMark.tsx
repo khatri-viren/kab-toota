@@ -286,7 +286,7 @@ export function GlassMark({ text = "kab toota", variant = "pill", caption, class
         renderer.domElement.remove();
       };
       if (disposed) cleanup();
-    })();
+    })().catch((error: unknown) => console.error("Glass mark scene failed", error));
 
     return () => {
       disposed = true;

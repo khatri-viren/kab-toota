@@ -17,7 +17,11 @@ import { join } from "node:path";
 import { afterEach, beforeEach, expect, type Mock, test, vi } from "vitest";
 import type { RegressionCase } from "../../contracts/index.js";
 import { createEvidenceStore } from "../src/execution/evidence.js";
-import { createStepExecutor, type StepExecutorOptions } from "../src/execution/verification.js";
+import {
+  createStepExecutor,
+  type StepExecutorOptions,
+  testFailureExcerpt,
+} from "../src/execution/verification.js";
 import type { CallContext, StepName, StepRequest } from "../src/verifier/index.js";
 
 // Behaviour per container comes from config.build (the build job) and config.run (everything else).
@@ -226,6 +230,21 @@ test("returns only a sanitized excerpt from a failing green Fixer test", async (
   configure({ run: { exitCode: 1, stdout: "REPRO_SECRET_MARKER" } });
   const red = await execute(item, request("red"), context());
   expect(red.testFailure).toBeUndefined();
+});
+
+test("trims excerpt fields and passes over blank ones", () => {
+  const output = [
+    "  1 failing",
+    "",
+    "  1) adds:",
+    "     AssertionError [ERR_ASSERTION]: values differ   ",
+    "      expected:   ",
+    "      actual: 2\r",
+    "      expected: 3",
+  ].join("\n");
+  expect(testFailureExcerpt(output)).toBe(
+    "Failing test: adds\nAssertion: values differ\nExpected: 3\nActual: 2",
+  );
 });
 
 test("only the reviewed signature makes a red run the expected bug", async () => {

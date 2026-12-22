@@ -112,7 +112,8 @@ export function redKind(
   // 126 and 127: the command could not be run.
   if (evidence.exitCode === 126 || evidence.exitCode === 127) return "setup";
   const text = evidence.output.replace(ANSI, "");
-  const failing = /^\s*(\d+) failing/m.exec(text);
+  // Indentation only: `\s` would also span line breaks and rescan every run of blank lines.
+  const failing = /^[^\S\r\n\u2028\u2029]*(\d+) failing/m.exec(text);
   if (!failing) return "setup";
   const loadError = /SyntaxError|Cannot find module/.exec(text);
   if (loadError && loadError.index < failing.index) return "setup";

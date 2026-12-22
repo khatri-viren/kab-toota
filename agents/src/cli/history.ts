@@ -65,7 +65,8 @@ export function parseHistoryFlags(
     caseIds.push(queued[0]);
   }
   return {
-    caseIds: caseIds.sort(),
+    // Code-unit order, not locale order: the ids are part of the resume fingerprint. They are unique.
+    caseIds: caseIds.sort((a, b) => (a < b ? -1 : 1)),
     maxRevisions: maxRevisions ?? DEEP_DEFAULTS.maxRevisions,
     budgetMs: minutes === undefined ? DEEP_DEFAULTS.budgetMs : minutes * 60_000,
   };

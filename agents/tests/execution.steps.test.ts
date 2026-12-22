@@ -653,6 +653,8 @@ describe("pure helpers", () => {
     const twice = `${mochaSuite}${mochaSuite}`;
     expect(failureIds(twice)).toEqual(failureIds(mochaSuite));
     expect(redKind({ exitCode: 1, output: mochaRed })).toBe("expected");
+    expect(redKind({ exitCode: 1, output: "\r\n \n\t1 failing\n" })).toBe("expected");
+    expect(redKind({ exitCode: 1, output: "found 1 failing\n" })).toBe("setup");
   });
 
   test("repair configs need plain, distinct paths and a {test} argument", () => {

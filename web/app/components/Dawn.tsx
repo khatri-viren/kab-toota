@@ -197,7 +197,7 @@ export function Dawn() {
         renderer.domElement.remove();
       };
       if (disposed) cleanup();
-    })();
+    })().catch((error: unknown) => console.error("Dawn scene failed", error));
 
     return () => {
       disposed = true;

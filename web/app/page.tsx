@@ -258,7 +258,8 @@ export default function Home() {
               ]}
             />
 
-            <div className="table-scroll" tabIndex={0} role="region" aria-labelledby="cases-title">
+            {/* The repository links let keyboard users focus into this area and scroll it. */}
+            <div className="table-scroll" role="region" aria-labelledby="cases-title">
               <table className="cases">
                 <thead>
                   <tr>
@@ -282,7 +283,9 @@ export default function Home() {
                         {symptom}
                         <span className="case-id">{id}</span>
                       </th>
-                      <td className="mono">{repo}</td>
+                      <td className="mono">
+                        <a href={`https://github.com/${repo}`}>{repo}</a>
+                      </td>
                       <td className="num">{commits}</td>
                       <td className="num">{runs}</td>
                       <td className="num">{time}</td>
