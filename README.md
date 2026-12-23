@@ -2,6 +2,29 @@
 
 Kab Toota investigates when a regression appeared in a permitted repository. It runs reviewed reproductions in isolated containers and records evidence in an Omega journal. Repair, verification, and target analysis are explicit opt-ins; diagnosis does not need a model account. A local report or passing audit does not by itself establish a qualifying run.
 
+## What the agents do
+
+Give Kab Toota a good commit, a bad commit and a command that shows the bug. Five agents run in order on [Omega](https://github.com/future-agi/omega):
+
+| Agent | Job |
+|---|---|
+| **Investigator** | Runs the repro twice at each end. The good commit must pass and the bad commit must fail for the expected reason, or the case stops here. |
+| **Bisector** | Searches the history between them for the commit that broke it, and confirms that commit and its parent twice. It can then test more of the history to look for other changes. |
+| **Fixer** | Asks Tirion for a fix and a regression test, for approved cases only. |
+| **Verifier** | Checks that the new test fails before the fix and passes after it, then runs the repro and the existing tests. With SonarQube set up, it also checks the target's quality gate. |
+| **Scribe** | Writes the morning report for every case, including failures and anything uncertain. |
+
+Code under investigation runs only in Docker containers with no network. Progress is saved as it goes, so a stopped run can continue from the last saved step. A person approves every fix; nothing is merged automatically.
+
+**To run them:** try the [offline demo](#synthetic-offline-demo) first, then see [live diagnosis](#live-diagnosis-cli-and-audit) and [verified repair](#verified-repair-opt-in-live).
+
+**Evidence**
+
+- [Six-hour unattended run](runs/qualifying-20261223-02/README.md): 7 h 5 min, 14 cases, no interruptions
+- [Verified repair](runs/overnight-mustache-repair-04/overnight-mustache-repair-04.md): a Mustache fix that passed its tests and its own SonarQube scan
+- [Stop and resume](runs/overnight-live-recovery-01/overnight-live-recovery-01.md): a separate, short recovery run
+- [SonarQube Cloud project](https://sonarcloud.io/project/overview?id=khatri-viren_kab-toota)
+
 ## Synthetic offline demo
 
 The demo orchestrates fixture workers through the project-local Omega package. Its worker results, events and reports are synthetic; the Fixer fixture exercises parsing and budget bookkeeping without starting a subprocess. Nothing in this demo inspects or executes a target repository. Run IDs identify checkpoints: use a fresh ID for each run. Checkpoint fingerprint v3 covers the execution SHA, queued cases, target duration, driver limits and verification mode. Start a fresh run rather than resuming a v2 checkpoint.
@@ -116,8 +139,9 @@ node dist/agents/src/evaluation/main.js score predictions.json <answerKey>
 
 ## Actual work remaining
 
-- Qualify and measure the primary and reserve queues. Target at least 420 minutes of measured primary work plus 180 reserve minutes before launching an unattended run. If no useful case remains, the runner finishes rather than waiting out the clock.
-- Exercise interruption and recovery under a separate run ID, and require a matched passing analysis for the authorized Mustache candidate before launch. A recovery run must not count as uninterrupted overnight evidence. See the [verification and reporting backend](docs/BACKEND.md).
+- Put the newer three.js cases through the full private qualification; they are only screened so far.
+- Get a target SonarQube scan and a verified repair for more cases than Mustache.
+- Keep recovery runs under their own run ID. A recovery run must not count as uninterrupted evidence. See the [verification and reporting backend](docs/BACKEND.md).
 - Confirm the event gate with organizers and recheck the [product scan](https://sonarcloud.io/dashboard?id=khatri-viren_kab-toota&branch=main) on the final submission SHA. See [reviewed PR scans](docs/BACKEND.md#product-ci-setup) for how to run Sonar from `main`. A passing product scan is not a live target scan or a qualifying overnight run.
 
 See the [runtime handoff](docs/RUNTIME.md) for integration gates and the [team plan](docs/PLAN.md) for milestones. Keep synthetic output clearly distinguished from real evidence.
