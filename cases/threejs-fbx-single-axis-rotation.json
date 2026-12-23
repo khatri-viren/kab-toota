@@ -1,0 +1,13 @@
+{
+  "schemaVersion": 1,
+  "caseId": "threejs-fbx-single-axis-rotation",
+  "repository": "https://github.com/mrdoob/three.js.git",
+  "good": "4527c3e8498ebdc42e7eb40fcfa90435b9c95514",
+  "bad": "d04539a76736ff500cae883d6a38b3dd8643c548",
+  "runtime": "node@24.8.0",
+  "build": ["node", "--check", "examples/jsm/loaders/FBXLoader.js"],
+  "repro": ["node", "/case/repro.mjs"],
+  "suite": ["npm", "run", "test-unit"],
+  "failureSignature": "REPRO_FBX_SINGLE_AXIS_ROTATION",
+  "timeoutMs": 180000
+}

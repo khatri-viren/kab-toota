@@ -1,0 +1,8 @@
+{
+  "name": "threejs-unit-test-dependencies",
+  "private": true,
+  "devDependencies": {
+    "failonlyreporter": "^1.0.0",
+    "qunit": "^2.19.1"
+  }
+}

@@ -1,0 +1,13 @@
+{
+  "schemaVersion": 1,
+  "caseId": "threejs-shape-path-overlap",
+  "repository": "https://github.com/mrdoob/three.js.git",
+  "good": "d3b629c0c2097cec664ad16369bb6eae3b10e335",
+  "bad": "6c3f7f528cdcf8d62bbb24447412d29d0ec31c33",
+  "runtime": "node@24.8.0",
+  "build": ["node", "--check", "src/extras/core/ShapePath.js"],
+  "repro": ["node", "/case/repro.mjs"],
+  "suite": ["node", "node_modules/qunit/bin/qunit.js", "test/unit/three.source.unit.js"],
+  "failureSignature": "REPRO_SHAPE_PATH_OVERLAP_LOST",
+  "timeoutMs": 180000
+}

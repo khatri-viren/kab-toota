@@ -1,0 +1,13 @@
+{
+  "schemaVersion": 1,
+  "caseId": "threejs-ply-crlf-header",
+  "repository": "https://github.com/mrdoob/three.js.git",
+  "good": "03349e98aa1f57a97433c0a3f17697594fdc0997",
+  "bad": "9b274fef1d2b9ba0fc47410d06593e1f34f4df0e",
+  "runtime": "node@24.8.0",
+  "build": ["node", "--check", "examples/jsm/loaders/PLYLoader.js"],
+  "repro": ["node", "/case/repro.mjs"],
+  "suite": ["npm", "run", "test-unit"],
+  "failureSignature": "REPRO_PLY_CRLF_HEADER",
+  "timeoutMs": 180000
+}

@@ -1,0 +1,13 @@
+{
+  "schemaVersion": 1,
+  "caseId": "threejs-fbx-vertex-colors",
+  "repository": "https://github.com/mrdoob/three.js.git",
+  "good": "0ea870f6d70be2886fa035d204404b5448f3c6a6",
+  "bad": "3b1ff7661884f26e6d9af1d94c293129aaba885c",
+  "runtime": "node@24.8.0",
+  "build": ["node", "--check", "examples/jsm/loaders/FBXLoader.js"],
+  "repro": ["node", "/case/repro.mjs"],
+  "suite": ["npm", "run", "test-unit"],
+  "failureSignature": "REPRO_FBX_VERTEX_COLORS_MISSING",
+  "timeoutMs": 180000
+}

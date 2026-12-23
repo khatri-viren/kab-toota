@@ -1,0 +1,13 @@
+{
+  "schemaVersion": 1,
+  "caseId": "threejs-set-from-points-shrink",
+  "repository": "https://github.com/mrdoob/three.js.git",
+  "good": "37d6f280a5cd642e801469bb048f52300d31258e",
+  "bad": "beab9e845f9e5ae11d648f55b24a0e910b56a85a",
+  "runtime": "node@24.8.0",
+  "build": ["node", "--check", "src/core/BufferGeometry.js"],
+  "repro": ["node", "/case/repro.mjs"],
+  "suite": ["npm", "run", "test-unit"],
+  "failureSignature": "REPRO_SET_FROM_POINTS_SHRINK",
+  "timeoutMs": 180000
+}

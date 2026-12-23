@@ -1,0 +1,13 @@
+{
+  "schemaVersion": 1,
+  "caseId": "threejs-merge-vertices-morph",
+  "repository": "https://github.com/mrdoob/three.js.git",
+  "good": "68daccedef9c9c325cc5f4c929fcaf05229aa1b3",
+  "bad": "f021ec0c9051eb11d110b0c2b93305bffd0942e0",
+  "runtime": "node@24.8.0",
+  "build": ["node", "--check", "examples/jsm/utils/BufferGeometryUtils.js"],
+  "repro": ["node", "/case/repro.mjs"],
+  "suite": ["node", "node_modules/qunit/bin/qunit.js", "-r", "failonlyreporter", "-f", "!-webonly", "test/unit/three.source.unit.js"],
+  "failureSignature": "REPRO_MERGE_VERTICES_MORPH",
+  "timeoutMs": 180000
+}
