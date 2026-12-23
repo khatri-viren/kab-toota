@@ -143,6 +143,8 @@ Private state (`agents/state/`) is git-ignored and stays local. Only reviewed, s
 
 ## Open items as of Dec 21 (late)
 
+**Update, Dec 23:** [`qualifying-20261223-02`](../runs/qualifying-20261223-02/README.md) ran for 7 h 5 min and passed the audit. The items below are kept as they stood on Dec 21.
+
 - No qualifying six-hour run exists yet. The longest local runs are about 65 minutes and about 2 h 15 min.
 - Four cases are privately qualified as eligible by the offline qualifier: Mustache, Luxon, Three.js Extrude and Three.js LineSegments. Extrude and LineSegments were requalified Dec 21 from fresh runs, not from backups. An earlier Extrude attempt ended `flaky` on a one-off build timeout, and an earlier LineSegments attempt ended `untestable`; neither recurred on the retry. Private evidence stays under ignored `agents/state/qualification/`.
 - Still screened only, with no private evidence: js-yaml and the two Underscore cases. Held: TypeScript #59594 (the executor rejects the PAX headers its long file names need) and ESLint-307 (full suite fails and no measured runtime).

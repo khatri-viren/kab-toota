@@ -31,6 +31,7 @@ coverage/
 !/runs/prep20-mustache-diagnosis-02/
 !/runs/prep20-mustache-verified-01/
 !/runs/prep20-mustache-verified-02/
+!/runs/qualifying-20261223-02/
 /reports/*
 *.log
 

@@ -1,12 +1,12 @@
 # Project status: what's done, what's left
 
-**As of 23 December 2026**, `main` at `d48e243`. The submission deadline is 23 December, 23:59 IST; the team's own target is 18:00 IST.
+**As of 23 December 2026**, after the six-hour run. The submission deadline is 23 December, 23:59 IST.
 
 ## Summary
 
-The five-agent pipeline works, and one real bug has gone all the way from diagnosis to a verified patch. The SonarQube quality gate passes on `main`. The project can't qualify yet, because **there is no published six-hour unattended run**. The longest is 2 h 15 min.
+The five-agent pipeline works, and one real bug has gone all the way from diagnosis to a verified patch. The SonarQube quality gate passed on `main` at `4162da1`. **The six-hour requirement is met:** [`qualifying-20261223-02`](../runs/qualifying-20261223-02/README.md) ran unattended for 7 h 5 min and passed the project's audit.
 
-The demo video is also outstanding.
+The demo video, the feedback form and the submission itself are still outstanding.
 
 ## Done
 
@@ -14,6 +14,7 @@ The demo video is also outstanding.
 |---|---|---|
 | Five agents on Omega (Investigator, Bisector, Fixer, Verifier, Scribe) | Working | [`overnight-mustache-repair-04`](../runs/overnight-mustache-repair-04/overnight-mustache-repair-04.md) |
 | Real repair, end to end | One case (Mustache) reached `ready_for_review`, including its own Sonar scan | Same run, about 3 min |
+| Six-hour unattended run | 7 h 5 min, 14 cases, no interruptions; passed the project's audit | [`qualifying-20261223-02`](../runs/qualifying-20261223-02/README.md) |
 | Diagnosis on real bugs | All six queued cases identified in one run, with no interruptions | [`mixed-20261221-01`](../runs/mixed-20261221-01/mixed-20261221-01.md), 2 h 15 min |
 | Deep history search | Working on the Three.js extrude case | [`overnight-threejs-deep-01`](../runs/overnight-threejs-deep-01/overnight-threejs-deep-01.md), 65 min |
 | Stop and resume | Shown once on a short, diagnosis-only run | [`overnight-live-recovery-01`](../runs/overnight-live-recovery-01/overnight-live-recovery-01.md), 18 s, one interruption |
@@ -27,9 +28,7 @@ The demo video is also outstanding.
 
 ### Must do to qualify
 
-- [ ] **Get enough work for a six-hour run.** Twelve three.js cases were added on 23 December. Time them in deep mode on the runner before relying on them to fill six hours.
-- [ ] **Run six hours unattended**, then audit and publish the log. A resumed run doesn't count. The run must finish, and its log must be published, before 23:59 IST on the 23rd. Steps are in [`SIX-HOUR-RUN.md`](SIX-HOUR-RUN.md).
-- [ ] **Record the demo video**, three minutes or less.
+- [ ] **Record the demo video**, three minutes or less, including the pull-the-plug test on a separate run.
 - [ ] **Submit**: the Tirion and Omega feedback form, signed-out link checks and the submission receipt. The docs list all three as unconfirmed.
 - [ ] **Recheck the gate on the final `main` commit** after the last push.
 
@@ -50,13 +49,9 @@ The landing page is on `main`. It wasn't opened in a browser as part of this sta
 
 ## Suggested order
 
-1. Time the new cases in deep mode on the runner.
-2. Freeze the code for the run.
-3. Start the run once enough work is measured.
-4. While it runs, update the website content and make the video on another machine, leaving the runner's checkout alone.
-5. Audit and publish the run, recheck the gate and submit.
-
-If no run reaches six hours, say so in the submission. Don't relabel a shorter one.
+1. Finish the video, including the pull-the-plug test.
+2. Recheck the gate after the last push to `main`.
+3. Check every link signed out, then submit with the feedback form.
 
 ## Prashant's machine
 

@@ -1,0 +1,14 @@
+{
+  "schemaVersion": 1,
+  "eligibleForHumanReview": true,
+  "reasons": [],
+  "runId": "qualifying-20261223-02",
+  "executionSha": "f343caf17921358229c8b9ca8aace36ffe029bbe",
+  "elapsedSeconds": 25519.571,
+  "totals": {
+    "cases": 14,
+    "ready": 0
+  },
+  "eventCount": 4958,
+  "largestTimestampGapSeconds": 15.264
+}
