@@ -1,0 +1,13 @@
+{
+  "schemaVersion": 1,
+  "caseId": "threejs-image-bitmap-cache",
+  "repository": "https://github.com/mrdoob/three.js.git",
+  "good": "33b6ce05a72be0b49cc84cdbb7b5cc972036eebc",
+  "bad": "d3b629c0c2097cec664ad16369bb6eae3b10e335",
+  "runtime": "node@24.8.0",
+  "build": ["node", "--check", "src/loaders/ImageBitmapLoader.js"],
+  "repro": ["node", "/case/repro.mjs"],
+  "suite": ["npm", "run", "test-unit"],
+  "failureSignature": "REPRO_IMAGE_BITMAP_CACHE_UNDEFINED",
+  "timeoutMs": 180000
+}

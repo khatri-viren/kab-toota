@@ -1,0 +1,13 @@
+{
+  "schemaVersion": 1,
+  "caseId": "threejs-batched-mesh-json",
+  "repository": "https://github.com/mrdoob/three.js.git",
+  "good": "37d6f280a5cd642e801469bb048f52300d31258e",
+  "bad": "2898f5b1ba10b1e94174c0a62d072f5f7b80442c",
+  "runtime": "node@24.8.0",
+  "build": ["node", "--check", "src/objects/BatchedMesh.js"],
+  "repro": ["node", "/case/repro.mjs"],
+  "suite": ["npm", "run", "test-unit"],
+  "failureSignature": "REPRO_BATCHED_MESH_JSON",
+  "timeoutMs": 180000
+}

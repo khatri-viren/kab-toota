@@ -1,0 +1,13 @@
+{
+  "schemaVersion": 1,
+  "caseId": "threejs-merge-vertices-normalized",
+  "repository": "https://github.com/mrdoob/three.js.git",
+  "good": "e22cb060cc91283d250e704f886528e1be593f45",
+  "bad": "68daccedef9c9c325cc5f4c929fcaf05229aa1b3",
+  "runtime": "node@24.8.0",
+  "build": ["node", "--check", "examples/jsm/utils/BufferGeometryUtils.js"],
+  "repro": ["node", "/case/repro.mjs"],
+  "suite": ["node", "node_modules/qunit/bin/qunit.js", "-r", "failonlyreporter", "-f", "!-webonly", "test/unit/three.source.unit.js"],
+  "failureSignature": "REPRO_MERGE_VERTICES_NORMALIZED",
+  "timeoutMs": 180000
+}

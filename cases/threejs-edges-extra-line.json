@@ -1,0 +1,13 @@
+{
+  "schemaVersion": 1,
+  "caseId": "threejs-edges-extra-line",
+  "repository": "https://github.com/mrdoob/three.js.git",
+  "good": "d0340e3a147e290fa86d14bc3ed97d8e1c20602e",
+  "bad": "75f3cd2c68091436cc867ce0e363458cdba27c64",
+  "runtime": "node@24.8.0",
+  "build": ["test", "-f", "src/geometries/EdgesGeometry.js"],
+  "repro": ["node", "/case/repro.mjs"],
+  "suite": ["node", "--import", "/case/extensionless.mjs", "node_modules/qunit/bin/qunit.js", "-r", "failonlyreporter", "-f", "!-webonly", "test/unit/three.source.unit.js"],
+  "failureSignature": "REPRO_EDGES_EXTRA_LINE",
+  "timeoutMs": 180000
+}

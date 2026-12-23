@@ -1,0 +1,13 @@
+{
+  "schemaVersion": 1,
+  "caseId": "threejs-volume-slice-reset",
+  "repository": "https://github.com/mrdoob/three.js.git",
+  "good": "c6620cee323838ead14035b37008f401edbc2ea1",
+  "bad": "bc58fecba18150103b95fbde5aaa3cc7cddf95a7",
+  "runtime": "node@24.8.0",
+  "build": ["node", "--check", "examples/jsm/misc/VolumeSlice.js"],
+  "repro": ["node", "/case/repro.mjs"],
+  "suite": ["npm", "run", "test-unit"],
+  "failureSignature": "REPRO_VOLUME_SLICE_RESET",
+  "timeoutMs": 180000
+}

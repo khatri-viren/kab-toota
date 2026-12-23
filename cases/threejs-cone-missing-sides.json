@@ -1,0 +1,13 @@
+{
+  "schemaVersion": 1,
+  "caseId": "threejs-cone-missing-sides",
+  "repository": "https://github.com/mrdoob/three.js.git",
+  "good": "17abdb5e4b88368a6c1528743d014e641b32cf85",
+  "bad": "37d6f280a5cd642e801469bb048f52300d31258e",
+  "runtime": "node@24.8.0",
+  "build": ["node", "--check", "src/geometries/CylinderGeometry.js"],
+  "repro": ["node", "/case/repro.mjs"],
+  "suite": ["npm", "run", "test-unit"],
+  "failureSignature": "REPRO_CONE_SIDES_MISSING",
+  "timeoutMs": 180000
+}
